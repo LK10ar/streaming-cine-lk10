@@ -68,7 +68,7 @@
   }
   function sandboxIframe(c) {
     if (!c || typeof c !== 'string' || c.toLowerCase().indexOf('<iframe') === -1) return c;
-    if (/abyss/i.test(c)) return c;
+    if (/abyss|vidzy|fsvid/i.test(c)) return c;   // ces lecteurs refusent de démarrer dans un iframe sandboxé (redirection vers leur accueil)
     return c.replace(/<iframe\b([^>]*)>/gi, function (m, attrs) {
       attrs = attrs.replace(/\ssandbox(\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
       return '<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" data-lk10ab="1"' + attrs + '>';
@@ -408,7 +408,7 @@
     if (!box) return;
     try { if (typeof adTimer !== 'undefined' && adTimer) clearInterval(adTimer); } catch (e) {}
     if (typeof window.sanitizePlayerIframe === 'function') c = window.sanitizePlayerIframe(c);
-    box.innerHTML = c;
+    if (typeof window.renderPlayer === 'function') window.renderPlayer(box, c); else box.innerHTML = c;
   }
 
   /* ---------------- PLEIN ÉCRAN AUTOMATIQUE ---------------- */
