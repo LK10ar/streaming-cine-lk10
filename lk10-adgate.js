@@ -35,6 +35,7 @@
   var AUTO_FULLSCREEN = true; // true = le film se lance directement en plein écran | false = c'est au spectateur de le faire
   var SOURCES_BTN   = true;   // true = bouton « Sources » sur la vidéo | false = pas de bouton
   var SOURCES_HIDE_MS = 3500; // le bouton se cache tout seul après ce délai (en millisecondes)
+  var NO_SANDBOX_SERVERS = ['dood', 'mov'];   // lecteurs qui ne démarrent pas dans un iframe sandboxé : enlève un nom ici pour tester avec le bloqueur de pub
   var VIP_ADBLOCK   = true;   // true = BLOQUEUR DE PUB pour les VIP/admin : les lecteurs (Vidzy, Uqload...) n'ont plus le droit d'ouvrir de pub ni de rediriger la page
   var AB_KEY        = 'lk10_adblock';   // le VIP peut le couper dans « Sources » (si un lecteur refuse de démarrer) : '0' = coupé
   var TOTAL         = AD_SCRIPTS.length;
@@ -69,6 +70,7 @@
   function sandboxIframe(c) {
     if (!c || typeof c !== 'string' || c.toLowerCase().indexOf('<iframe') === -1) return c;
     if (/abyss|vidzy|fsvid/i.test(c)) return c;   // ces lecteurs refusent de démarrer dans un iframe sandboxé (redirection vers leur accueil)
+    try { if (typeof currentServer !== 'undefined' && NO_SANDBOX_SERVERS.indexOf(currentServer) > -1) return c; } catch (e) {}   // Dood / Mov : idem
     return c.replace(/<iframe\b([^>]*)>/gi, function (m, attrs) {
       attrs = attrs.replace(/\ssandbox(\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
       return '<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" data-lk10ab="1"' + attrs + '>';
@@ -503,6 +505,8 @@
     var P = vf ? d.iframe_premium : (d.iframe_premium_vostfr || d.iframe_premium);
     var V = vf ? d.iframe_vidzy : (d.iframe_vidzy_vostfr || d.iframe_vidzy);
     var U = vf ? d.iframe_uqload : (d.iframe_uqload_vostfr || d.iframe_uqload);
+    var D = vf ? d.iframe_dood : (d.iframe_dood_vostfr || d.iframe_dood);
+    var M = vf ? d.iframe_mov : (d.iframe_mov_vostfr || d.iframe_mov);
     var out = [];
     if (P && isPrivileged()) out.push({ k: 'premium', label: 'Premium', icon: 'fa-crown' });
     if (V) out.push({ k: 'vidzy', label: 'Vidzy', icon: 'fa-bolt' });
@@ -510,6 +514,8 @@
       var h = String(U).toLowerCase();
       out.push({ k: 'uqload', label: h.indexOf('voembed') > -1 ? 'Voembed' : (h.indexOf('vidmoly') > -1 ? 'Vidmoly' : 'Uqload'), icon: 'fa-play-circle' });
     }
+    if (D) out.push({ k: 'dood', label: 'Dood', icon: 'fa-play-circle' });
+    if (M) out.push({ k: 'mov', label: 'Mov', icon: 'fa-play-circle' });
     return out;
   }
   function listLangs() {
