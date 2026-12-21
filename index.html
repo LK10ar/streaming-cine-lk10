@@ -4306,15 +4306,15 @@ const isAnime = isAnimeMovie(currentMovie)
 
         if (currentMovie.type === 'film') {
             linkU = currentLanguage === 'vf'
-                ? (currentMovie.iframe_vidzy || currentMovie.iframe_uqload || currentMovie.iframe_premium)
-                : (currentMovie.iframe_vidzy_vostfr || currentMovie.iframe_uqload_vostfr || currentMovie.iframe_uqload || currentMovie.iframe_premium_vostfr || currentMovie.iframe_premium);
+                ? (currentMovie.iframe_uqload || currentMovie.iframe_vidzy || currentMovie.iframe_premium)
+                : (currentMovie.iframe_uqload_vostfr || currentMovie.iframe_vidzy_vostfr || currentMovie.iframe_uqload || currentMovie.iframe_premium_vostfr || currentMovie.iframe_premium);
         } else {
             renderEpisodeList();
             const ep = currentMovie.episodes?.[currentEpisodeIndex];
             if (ep) {
                 linkU = currentLanguage === 'vf'
-                    ? (ep.iframe_vidzy || ep.iframe_uqload || ep.iframe_premium)
-                    : (ep.iframe_vidzy_vostfr || ep.iframe_uqload_vostfr || ep.iframe_uqload || ep.iframe_premium_vostfr || ep.iframe_premium);
+                    ? (ep.iframe_uqload || ep.iframe_vidzy || ep.iframe_premium)
+                    : (ep.iframe_uqload_vostfr || ep.iframe_vidzy_vostfr || ep.iframe_uqload || ep.iframe_premium_vostfr || ep.iframe_premium);
                 highlightActiveEpisode();
             }
         }
@@ -4376,7 +4376,7 @@ const isAnime = isAnimeMovie(currentMovie)
 
         // Si aucun serveur n'est défini mais qu'une option existe
         if (!['premium', 'vidzy', 'uqload'].includes(currentServer)) {
-            currentServer = linkV ? 'vidzy' : (linkU ? 'uqload' : 'premium');
+            currentServer = linkU ? 'uqload' : (linkV ? 'vidzy' : 'premium');
         }
 
         if (btnP) btnP.classList.toggle('active', currentServer === 'premium');
@@ -4406,6 +4406,10 @@ const isAnime = isAnimeMovie(currentMovie)
         // Normalise le domaine Uqload vers celui actuellement fonctionnel (UQLOAD_DOMAIN_ACTUEL),
         // au cas où ce lien précis n'aurait pas déjà été nettoyé par nettoyerLiensUqload()
         fixed = fixed.replace(/uqload\.[a-z]{2,6}\//gi, `${UQLOAD_DOMAIN_ACTUEL}/`);
+
+        // Vidzy : le domaine actuel est vidzy.org (French Stream y réécrit les anciens vidzy.lol / .cc / .live).
+        // Sur l'ancien domaine, l'embed redirige vers l'accueil, qui interdit l'iframe (X-Frame-Options).
+        fixed = fixed.replace(/\/\/(www\.)?vidzy\.(lol|cc|live)\//gi, '//vidzy.org/');
 
         // Retire les paramètres d'autoplay forcé de l'URL (src="...") en reconstruisant
         // proprement la query string via l'API URL, pour ne jamais casser le lien
@@ -4442,6 +4446,79 @@ const isAnime = isAnimeMovie(currentMovie)
         return fixed;
     }
 
+    // Vidzy refuse l'intégration en iframe (X-Frame-Options: sameorigin) : on affiche un lecteur externe à la place.
+    function isVidzyUrl(rawUrl) {
+        try {
+            const u = new URL(rawUrl);
+            return (u.protocol === 'http:' || u.protocol === 'https:') &&
+                (u.hostname === 'vidzy.org' || u.hostname.endsWith('.vidzy.org') || u.hostname === 'vidzy.lol' || u.hostname.endsWith('.vidzy.lol'));
+        } catch {
+            return false;
+        }
+    }
+
+    function renderExternalPlayer(container, rawUrl, label = 'VIDZY') {
+        let safeUrl = '';
+        try {
+            const u = new URL(rawUrl);
+            if (u.protocol === 'http:' || u.protocol === 'https:') safeUrl = u.href;
+        } catch {}
+        if (!safeUrl) return;
+
+        container.innerHTML = '';
+
+        const box = document.createElement('div');
+        box.style.cssText =
+            'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+            'gap:14px;width:100%;height:100%;min-height:280px;padding:24px;text-align:center;' +
+            'background:#111;color:#f2f2f2;border:1px solid #2c2c2c;border-radius:10px;box-sizing:border-box;';
+
+        const title = document.createElement('div');
+        title.style.cssText = 'font-size:17px;font-weight:700;';
+        title.textContent = label + ' ne peut pas s’afficher intégré dans le site';
+
+        const info = document.createElement('div');
+        info.style.cssText = 'font-size:13px;color:#aaa;max-width:440px;line-height:1.5;';
+        info.textContent = 'Ouvre le lecteur directement dans un onglet ou une fenêtre dédiée, ou choisis une autre source ci-dessous.';
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;';
+
+        const tabLink = document.createElement('a');
+        tabLink.href = safeUrl;
+        tabLink.target = '_blank';
+        tabLink.rel = 'noopener';
+        tabLink.textContent = 'Ouvrir dans un nouvel onglet';
+        tabLink.style.cssText =
+            'background:#ffde00;color:#000;text-decoration:none;font-weight:800;' +
+            'padding:11px 18px;border-radius:8px;font-size:14px;';
+
+        const popBtn = document.createElement('button');
+        popBtn.type = 'button';
+        popBtn.textContent = 'Fenêtre dédiée';
+        popBtn.style.cssText =
+            'background:#222;color:#fff;border:1px solid #444;font-weight:700;' +
+            'padding:11px 18px;border-radius:8px;font-size:14px;cursor:pointer;';
+        popBtn.onclick = () => {
+            window.open(safeUrl, 'lk10_vidzy', 'width=960,height=540,noopener');
+        };
+
+        actions.append(tabLink, popBtn);
+        box.append(title, info, actions);
+        container.appendChild(box);
+    }
+
+    const VIDZY_EXTERNAL = false;
+
+    // Point d'entrée unique : tous les scripts (adgate, etc.) l'utilisent à la place de box.innerHTML = c
+    function renderPlayer(box, c) {
+        const m = String(c).match(/src\s*=\s*["']([^"']+)["']/i);
+        // Vidzy reste dans le cadre du site. Passe VIDZY_EXTERNAL à true pour afficher le panneau « ouvrir dans un onglet » à la place.
+        if (VIDZY_EXTERNAL && m && isVidzyUrl(m[1])) { renderExternalPlayer(box, m[1], 'VIDZY'); return; }
+        box.innerHTML = c;
+    }
+    window.renderPlayer = renderPlayer;
+
     function setVideoContent(c) {
         const box = document.getElementById('video-container');
         if(adTimer) clearInterval(adTimer);
@@ -4450,7 +4527,7 @@ const isAnime = isAnimeMovie(currentMovie)
         if (c === "VIP_LOCK") {
             box.innerHTML = '<div style="color:#e74c3c; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:100%;"><i class="fas fa-lock" style="font-size:24px; margin-bottom:10px;"></i> Réservé aux membres VIP.</div>';
         } else if (c) {
-            if (isVipUser || isAdminUnlocked) { box.innerHTML = c; return; }
+            if (isVipUser || isAdminUnlocked) { renderPlayer(box, c); return; }
             let timeLeft = 5; 
             box.innerHTML = `<div style="width: 100%; height: 100%; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;"><div style="font-size: 14px; color: #888; margin-bottom: 20px;"><i class="fas fa-ad"></i> Soutenez le site en patientant quelques secondes...</div><button id="skip-ad-btn" style="background: #333; color: #888; border: none; padding: 12px 25px; border-radius: 5px; font-weight: bold; cursor: not-allowed; transition: 0.3s;">Lancement de la vidéo dans ${timeLeft}s...</button></div>`;
             const skipBtn = document.getElementById('skip-ad-btn');
@@ -4459,7 +4536,7 @@ const isAnime = isAnimeMovie(currentMovie)
                 if(timeLeft > 0) { skipBtn.innerText = `Lancement de la vidéo dans ${timeLeft}s...`; } 
                 else {
                     clearInterval(adTimer); skipBtn.innerText = "▶ LANCER LA VIDÉO"; skipBtn.style.background = "var(--primary)"; skipBtn.style.color = "black"; skipBtn.style.cursor = "pointer";
-                    skipBtn.onclick = () => { window.open('https://www.effectivecpmnetwork.com/exh1ik3em3?key=a02d5dd03c41c4a47edc9531a22b8fb6', '_blank'); box.innerHTML = c; };
+                    skipBtn.onclick = () => { window.open('https://www.effectivecpmnetwork.com/exh1ik3em3?key=a02d5dd03c41c4a47edc9531a22b8fb6', '_blank'); renderPlayer(box, c); };
                 }
             }, 1000);
         } else { box.innerHTML = '<div style="color:white; text-align:center; display:flex; align-items:center; justify-content:center; width:100%; height:100%; font-size:14px; padding:0 15px;">Lien indisponible.</div>'; }
