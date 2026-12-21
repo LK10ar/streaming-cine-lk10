@@ -466,7 +466,7 @@
           try {
             var u = new URL(url);
             if (!VZ.test(u.hostname)) return m;
-            if (/^(www\.)?vidzy\.(org|cc|live)$/i.test(u.hostname)) u.hostname = 'vidzy.lol';
+            if (/^(www\.)?vidzy\.(lol|cc|live)$/i.test(u.hostname)) u.hostname = 'vidzy.org';
             u.searchParams.set('autoplay', '1');
             return p + q + u.toString() + q;
           } catch (e) { return m; }
