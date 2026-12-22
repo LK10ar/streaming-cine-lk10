@@ -813,21 +813,22 @@
     var a = []; for (var p = 1; p <= pages; p++) a.push(tmdb(path, (params ? params + '&' : '') + 'page=' + p).then(function (r) { return r.results || []; }).catch(function () { return []; }));
     return Promise.all(a).then(function (rs) { return [].concat.apply([], rs); });
   }
-  function slim(x, kind) { return { m: kind || (x.media_type === 'tv' ? 'tv' : 'film'), t: x.title || x.name || '', o: x.original_title || x.original_name || '', y: (x.release_date || x.first_air_date || '').slice(0, 4) }; }
+  function slim(x, kind) { return { m: kind || (x.media_type === 'tv' ? 'tv' : 'film'), t: x.title || x.name || '', o: x.original_title || x.original_name || '', y: (x.release_date || x.first_air_date || '').slice(0, 4), d: x.release_date || x.first_air_date || '', p: Math.round((x.popularity || 0) * 10) / 10, v: x.vote_average || 0, c: x.vote_count || 0 }; }
   function loadTrending() {
     if (TR.p) return TR.p;
-    var c = null; try { c = JSON.parse(sessionStorage.getItem('fx_trend4')); } catch (e) {}
+    var c = null; try { c = JSON.parse(sessionStorage.getItem('fx_trend5')); } catch (e) {}
     if (c && Date.now() - c.t < 3 * 3600e3) { TR.raw = c.d; return (TR.p = Promise.resolve()); }
     var an = 'with_genres=16&with_original_language=ja&sort_by=popularity.desc', dsc = 'sort_by=popularity.desc&include_adult=false', f = function (k) { return function (r) { return r.map(function (x) { return slim(x, k); }); }; };
     TR.p = Promise.all([
       trPages('/trending/movie/day', '', 3), trPages('/trending/tv/day', '', 3),
       trPages('/trending/movie/week', '', 4), trPages('/trending/tv/week', '', 4),
       trPages('/movie/popular', '', 4), trPages('/tv/popular', '', 4),
-      trPages('/discover/tv', an, 3), trPages('/discover/movie', an, 3),
-      trPages('/discover/movie', dsc, 6), trPages('/discover/tv', dsc, 6)
+      trPages('/discover/tv', an, 3), trPages('/discover/movie', an + '&vote_count.gte=20', 5),
+      trPages('/discover/movie', dsc, 6), trPages('/discover/tv', dsc, 6),
+      trPages('/discover/movie', an + '&vote_count.gte=5&primary_release_date.gte=' + new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10), 2)
     ]).then(function (r) {
-      TR.raw = { md: f('film')(r[0]), td: f('tv')(r[1]), mw: f('film')(r[2]), tw: f('tv')(r[3]), pm: f('film')(r[4]), pt: f('tv')(r[5]), at: f('tv')(r[6]), am: f('film')(r[7]), dm: f('film')(r[8]), dt: f('tv')(r[9]) };
-      try { sessionStorage.setItem('fx_trend4', JSON.stringify({ t: Date.now(), d: TR.raw })); } catch (e) {}
+      TR.raw = { md: f('film')(r[0]), td: f('tv')(r[1]), mw: f('film')(r[2]), tw: f('tv')(r[3]), pm: f('film')(r[4]), pt: f('tv')(r[5]), at: f('tv')(r[6]), am: f('film')(r[7]), dm: f('film')(r[8]), dt: f('tv')(r[9]), ar: f('film')(r[10]) };
+      try { sessionStorage.setItem('fx_trend5', JSON.stringify({ t: Date.now(), d: TR.raw })); } catch (e) {}
     }).catch(function () { TR.p = null; });
     return TR.p;
   }
@@ -841,6 +842,51 @@
       .sort(function (a, b) { return (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0); });
     return list.concat(rest.slice(0, Math.max(0, 10 - list.length)));
   }
+
+  /* ANIME-TOP-START — « TOP 10 DES FILMS ANIMÉS AUJOURD'HUI » : classement mondial TMDB (pas l'activité du site).
+     Score = popularité TMDB du moment (mise à jour chaque jour par TMDB) + place dans les tendances du JOUR et de la SEMAINE
+             + qualité (note × nombre de votes, pour éviter les films peu connus qui font un pic) + petit bonus pour les sorties récentes.
+     Au plus 2 films du même univers ; seuls les films animés du catalogue sont gardés. */
+  function animeKey(t) {
+    var STOP = { le: 1, la: 1, les: 1, l: 1, un: 1, une: 1, de: 1, du: 1, des: 1, d: 1, the: 1, a: 1, of: 1, and: 1, et: 1, no: 1, wa: 1, to: 1, in: 1 };
+    var w = norm(t).split(/\s+/).filter(function (x) { return x && !STOP[x]; });
+    return w.slice(0, 2).join(' ');
+  }
+  function rankAnimeFilms(R, idOf, titleOf, now) {
+    now = now || Date.now();
+    var acc = {};
+    function visit(list, tag) {
+      (list || []).forEach(function (x, i) {
+        var id = idOf(x); if (id == null) return;
+        var a = acc[id] || (acc[id] = { id: id, pop: 0, day: 0, week: 0, v: 0, c: 0, d: '', y: '' });
+        if ((x.p || 0) > a.pop) a.pop = x.p || 0;
+        if ((x.c || 0) >= a.c) { a.c = x.c || 0; a.v = x.v || a.v; }
+        if (x.d && !a.d) a.d = x.d; if (x.y && !a.y) a.y = x.y;
+        var rk = 1 - i / Math.max(1, list.length);                 // 1 = 1re place, ~0 = dernière
+        if (tag === 'day' && rk > a.day) a.day = rk;
+        if (tag === 'week' && rk > a.week) a.week = rk;
+      });
+    }
+    visit(R.md, 'day'); visit(R.mw, 'week'); visit(R.am, 'pop'); visit(R.ar, 'pop'); visit(R.pm, 'pop'); visit(R.dm, 'pop');
+    var arr = Object.keys(acc).map(function (k) { return acc[k]; });
+    if (!arr.length) return [];
+    var maxPop = Math.max.apply(null, arr.map(function (a) { return a.pop; }).concat([1])), lp = Math.log(1 + maxPop);
+    arr.forEach(function (a) {
+      var P = Math.log(1 + a.pop) / lp;
+      var Q = (a.v / 10) * Math.min(1, Math.log10(a.c + 1) / 3.2);
+      var age = a.d ? (now - new Date(a.d).getTime()) / 864e5 : (a.y ? (now - new Date(a.y + '-07-01').getTime()) / 864e5 : 9999);
+      var Rc = age <= 120 ? 1 : age <= 365 ? 0.6 : age <= 730 ? 0.3 : 0;
+      a.score = 0.38 * P + 0.27 * a.day + 0.10 * a.week + 0.15 * Q + 0.10 * Rc;
+    });
+    arr.sort(function (x, y) { return (y.score - x.score) || (y.pop - x.pop); });
+    var out = [], cnt = {};
+    arr.forEach(function (a) {
+      var k = animeKey(titleOf(a.id) || ''); if (k && (cnt[k] || 0) >= 2) return;
+      cnt[k] = (cnt[k] || 0) + 1; out.push(a.id);
+    });
+    return out;
+  }
+  /* ANIME-TOP-END */
   function trLists() {
     var R = TR.raw; if (!R || !DB().length) return null;
     var byId = {}; DB().forEach(function (m) { byId[m.id] = m; });
@@ -857,7 +903,8 @@
     /* Top 10 des films / séries = classiques (les séries cartoon occidentales — Simpson, American Dad… — y restent) ; les animés japonais ont leurs propres Top 10 */
     var top = match(R.md, R.mw, R.pm, R.dm).filter(film).filter(notAnime).slice(0, 10);
     var topTv = match(R.td, R.tw, R.pt, R.dt).filter(serie).filter(notAnime).slice(0, 10);
-    var topFa = match(R.md, R.mw, R.am, R.pm, R.dm).filter(film).filter(isAnimeItem).slice(0, 10);
+    var topFa = rankAnimeFilms(R, function (x) { var id = matchCat({ kind: 'film', year: x.y, mt: [norm(x.t), norm(x.o)] }); var m = id == null ? null : byId[id]; return (m && m.type === 'film' && isAnimeItem(m) && notHP(m)) ? id : null; }, function (id) { return byId[id] ? byId[id].title : ''; })
+      .map(function (id) { return byId[id]; }).slice(0, 10);
     var topSa = match(R.td, R.tw, R.at, R.pt, R.dt).filter(serie).filter(isAnimeItem).slice(0, 10);
     var used = {}; top.concat(topTv, topFa, topSa).forEach(function (m) { used[m.id] = 1; });
     var tf = fillTop(top, 'film', {}, notAnime), ts = fillTop(topTv, 'serie', {}, notAnime);
