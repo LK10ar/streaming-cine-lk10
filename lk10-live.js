@@ -134,6 +134,7 @@
     } catch (e) {}
   }
   var pick = function (arr, k) { return k === 'all' ? arr : arr.filter(function (x) { return x.kind === k; }); };
+  var yearOf = function (id) { try { var m = moviesDB.find(function (x) { return x.id === id; }); return m && m.year ? String(m.year).slice(0, 4) : ''; } catch (e) { return ''; } };
   var pic = function (u) { return /^https?:\/\//i.test(u || '') ? u : 'https://i.imgur.com/6VBx3io.png'; };
   var badge = function (k) { var K = KIND[k] || KIND.film; return '<span class="l10l-bd" style="color:' + K[2] + '"><i class="fas ' + K[1] + '"></i> ' + K[0] + '</span>'; };
   var dur = function (mn) { return mn < 1 ? "à l'instant" : (mn < 60 ? mn + ' min' : Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0')); };
@@ -155,12 +156,13 @@
     }).join('') : '<div class="l10l-empty">' + (all.length ? 'Personne ne regarde ce type de titre.' : 'Personne ne regarde en ce moment.') + '</div>';
     /* --- plus cliqués --- */
     var t = pick(D.topClicks, S.top).slice(0, 30), mx = Math.max.apply(null, t.map(function (x) { return x.count; }).concat([1]));
-    $('l10l-top-n').textContent = D.topClicks.length ? '· ' + D.topClicks.reduce(function (s, x) { return s + x.count; }, 0) + ' clics' : '';
+    var sumClicks = D.topClicks.reduce(function (s, x) { return s + (x.clicks != null ? x.clicks : x.count); }, 0);
+    $('l10l-top-n').textContent = D.topClicks.length ? '· ' + D.topClicks.length + ' titre' + (D.topClicks.length > 1 ? 's' : '') + ' · ' + sumClicks + ' clic' + (sumClicks > 1 ? 's' : '') : '';
     tl.innerHTML = t.length ? t.map(function (x, i) {
-      var K = KIND[x.kind] || KIND.film;
-      return '<div class="l10l-it" data-id="' + esc(x.id) + '" title="Ouvrir la fiche"><div class="l10l-rk">' + (i + 1) + '</div>' +
-        '<div class="l10l-tx"><div class="l10l-ti">' + esc(x.title || x.id) + badge(x.kind) + '</div><div class="l10l-bar"><i style="width:' + Math.max(4, Math.round(x.count / mx * 100)) + '%;background:' + K[2] + '"></i></div></div>' +
-        '<div class="l10l-n">' + x.count + '</div></div>';
+      var K = KIND[x.kind] || KIND.film, yr = yearOf(x.id), nc = x.clicks != null ? x.clicks : x.count;
+      return '<div class="l10l-it" data-id="' + esc(x.id) + '" title="' + x.count + ' personne' + (x.count > 1 ? 's' : '') + ' · ' + nc + ' clic' + (nc > 1 ? 's' : '') + ' — ouvrir le détail"><div class="l10l-rk">' + (i + 1) + '</div>' +
+        '<div class="l10l-tx"><div class="l10l-ti">' + esc(x.title || x.id) + (yr ? ' <span style="color:#888;font-weight:400;font-size:12px">(' + esc(yr) + ')</span>' : '') + badge(x.kind) + '</div><div class="l10l-bar"><i style="width:' + Math.max(4, Math.round(x.count / mx * 100)) + '%;background:' + K[2] + '"></i></div></div>' +
+        '<div class="l10l-n">' + x.count + '<em style="display:block;font-style:normal;font-size:9px;font-weight:400;opacity:.6;text-align:center">pers.</em></div></div>';
     }).join('') : '<div class="l10l-empty">Pas encore de clics enregistrés' + (S.top === 'all' ? ' (ils s\'accumulent à partir de maintenant).' : ' pour ce type.') + '</div>';
   }
 
@@ -418,13 +420,21 @@
     '.l10d-empty{color:#888;text-align:center;padding:24px 8px;font-size:13px}';
   document.head.appendChild(detSt);
 
+  var TILE_ADV = [[/Listes créées/i, 'lists'], [/Favoris par membre/i, 'favs'], [/Profils publics/i, 'pub'], [/Nouveaux/i, 'new'], [/Membres VIP/i, 'vip'], [/Temps regardé/i, 'watch'],
+    [/Avis publiés/i, 'comments'], [/Signalements/i, 'reports'], [/Demandes/i, 'wishes'], [/Suggestions/i, 'sugg']];
+  var TILE_TOP = [[/inscrits/i, 'members'], [/Films au catalogue/i, 'cat-film'], [/Séries au catalogue/i, 'cat-serie'], [/Animés au catalogue/i, 'cat-anime'], [/^\s*Sagas/i, 'cat-saga']];
+  function viewFor(map, t) { for (var i = 0; i < map.length; i++) if (map[i][0].test(t)) return map[i][1]; return ''; }
   function tagTiles() {
     document.querySelectorAll('#fxd-adv .fxd-k').forEach(function (k) {
-      var t = (k.querySelector('span') || {}).textContent || '';
-      var v = /Listes créées/i.test(t) ? 'lists' : /Favoris par membre/i.test(t) ? 'favs' : /Profils publics/i.test(t) ? 'pub' : '';
+      var v = viewFor(TILE_ADV, (k.querySelector('span') || {}).textContent || '');
       if (v) { k.classList.add('l10d'); k.dataset.l10d = v; } else if (k.classList.contains('l10d')) { k.classList.remove('l10d'); delete k.dataset.l10d; }
     });
+    document.querySelectorAll('#analytics-overlay .stat-card').forEach(function (k) {
+      var v = viewFor(TILE_TOP, (k.querySelector('.stat-label') || {}).textContent || '');
+      if (v) { k.classList.add('l10d'); k.dataset.l10d = v; }
+    });
   }
+  setTimeout(tagTiles, 600);
   var tagT = 0;
   var ovA = $('analytics-overlay');
   if (ovA) new MutationObserver(function () { clearTimeout(tagT); tagT = setTimeout(tagTiles, 150); }).observe(ovA, { childList: true, subtree: true });
@@ -445,7 +455,27 @@
   }
   var VW = null;   // { id, title, data }
   function ago(d) { if (!d) return ''; var m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "à l'instant" : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.floor(m / 60) + ' h' : 'il y a ' + Math.floor(m / 1440) + ' j'; }
+  var KLAB = { film: ['FILM', '#3498db'], serie: ['SÉRIE', '#e74c3c'], anime: ['ANIMÉ', '#9b59b6'] };
   function renderViewers() {
+    var L = $('l10d-l'); if (!VW || !VW.data) return;
+    var d = VW.data, pl = function (n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); };
+    if (!d.rows) return renderViewersOld();          // serveur pas encore mis à jour : ancien affichage
+    /* En-tête : on précise QUEL titre (il peut y avoir plusieurs « Dune » ou « Godzilla ») : type + année + affiche */
+    var mv = d.movie || {}, K = KLAB[mv.kind] || KLAB.film;
+    $('l10d-h').innerHTML = (mv.poster ? '<img src="' + esc(mv.poster) + '" alt="" style="height:46px;width:31px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px">' : '<i class="fas fa-fire" style="color:#e67e22"></i> ') +
+      esc(mv.title || VW.title) + (mv.year ? ' <span style="color:#aaa;font-size:15px;font-weight:400">(' + esc(String(mv.year).slice(0, 4)) + ')</span>' : '') +
+      ' <span class="l10d-bd" style="color:' + K[1] + ';vertical-align:middle">' + K[0] + '</span>';
+    var q = ($('l10d-q').value || '').toLowerCase().trim();
+    var rows = d.rows.filter(function (u) { return !q || String(u.username).toLowerCase().indexOf(q) > -1; });
+    $('l10d-s').innerHTML = '<b style="color:#fff">' + pl(d.people, 'personne') + '</b> · ' + pl(d.totalClicks, 'clic') + ' sur la fiche · ' + pl(d.totalPlays, 'lecture') + ' lancée' + (d.totalPlays > 1 ? 's' : '');
+    L.innerHTML = (rows.length ? rows.map(function (u) {
+      return '<div class="l10d-row"><img class="l10l-av" style="width:30px;height:30px" src="' + esc(pic(u.pic)) + '" alt=""><b>' + esc(u.username) + '</b>' +
+        '<span class="l10d-n" style="text-align:right;line-height:1.5"><i class="fas fa-hand-pointer" title="Clics sur la fiche"></i> ' + pl(u.clicks, 'clic') + ' &nbsp;·&nbsp; <i class="fas fa-play-circle" title="Lectures lancées"></i> ' + pl(u.plays, 'lecture') + (u.last ? '<br><span style="font-weight:400;color:#888">' + ago(u.last) + '</span>' : '') + '</span></div>';
+    }).join('') : '<div class="l10d-empty">' + (d.rows.length ? 'Aucun résultat.' : 'Aucune activité nominative sur ce titre pour le moment.') + '</div>') +
+      '<div style="text-align:center;margin-top:14px"><button type="button" class="l10l-open" style="background:var(--primary,#ffde00);color:#000;border:0;border-radius:999px;padding:9px 18px;font-weight:bold;cursor:pointer;font-family:inherit"><i class="fas fa-external-link-alt"></i> Ouvrir la fiche</button></div>';
+    var ob = L.querySelector('.l10l-open'); if (ob) ob.onclick = function () { $('l10d-modal').classList.remove('open'); openTitle(VW.id); };
+  }
+  function renderViewersOld() {
     var L = $('l10d-l'); if (!VW || !VW.data) return;
     var q = ($('l10d-q').value || '').toLowerCase().trim(), d = VW.data, hit = function (u) { return !q || String(u.username).toLowerCase().indexOf(q) > -1; };
     var w = d.watchers.filter(hit), cl = d.clickers.filter(hit);
@@ -479,6 +509,7 @@
   }
   function renderDetail() {
     if (detView === 'viewers') return renderViewers();
+    if (LISTV[detView]) return renderList();
     var d = DET.data, L = $('l10d-l'); if (!d || !L) return;
     var q = ($('l10d-q').value || '').toLowerCase().trim(), TM = titleMap(), has = function (s) { return !q || String(s || '').toLowerCase().indexOf(q) > -1; };
     var itemsHtml = function (ids) {
@@ -523,6 +554,7 @@
     L.innerHTML = h || '<div class="l10d-empty">Aucun résultat.</div>';
   }
   function openDetail(view) {
+    if (LISTV[view]) return openList(view);
     detView = view; var m = modal();
     $('l10d-h').innerHTML = view === 'lists' ? '<i class="fas fa-list"></i> Listes créées par les membres' : view === 'favs' ? '<i class="fas fa-heart"></i> Favoris par membre' : '<i class="fas fa-globe"></i> Profils publics';
     $('l10d-q').value = ''; $('l10d-s').textContent = ''; $('l10d-l').innerHTML = '<div class="l10d-empty">Chargement…</div>';
@@ -533,8 +565,120 @@
       DET = { data: d, at: Date.now() }; renderDetail();
     }).catch(function (e) { $('l10d-l').innerHTML = '<div class="l10d-empty">' + esc(e.message || 'Erreur de chargement.') + '</div>'; });
   }
+
+  /* ===== Détails derrière TOUTES les cases : membres, nouveaux, VIP, temps regardé, avis, signalements, demandes, suggestions, catalogue ===== */
+  var LISTV = { members: 1, 'new': 1, vip: 1, watch: 1, comments: 1, reports: 1, wishes: 1, sugg: 1, 'cat-film': 1, 'cat-serie': 1, 'cat-anime': 1, 'cat-saga': 1 };
+  var LST = { data: null, at: 0 };
+  var HEAD = { members: ['fa-users', 'Membres inscrits'], 'new': ['fa-user-plus', 'Nouveaux membres'], vip: ['fa-gem', 'Membres VIP'], watch: ['fa-clock', 'Temps regardé par membre'],
+    comments: ['fa-comments', 'Avis publiés'], reports: ['fa-flag', 'Signalements'], wishes: ['fa-star', 'Demandes Wishboard'], sugg: ['fa-lightbulb', 'Suggestions reçues'],
+    'cat-film': ['fa-film', 'Films au catalogue'], 'cat-serie': ['fa-tv', 'Séries au catalogue'], 'cat-anime': ['fa-dragon', 'Animés au catalogue'], 'cat-saga': ['fa-layer-group', 'Sagas'] };
+  var lst = document.createElement('style');
+  lst.textContent = '#analytics-overlay .stat-card.l10d{cursor:pointer;transition:.2s}#analytics-overlay .stat-card.l10d:hover{border-color:var(--primary,#ffde00);transform:translateY(-2px)}' +
+    '#analytics-overlay .stat-card.l10d::after{content:"Voir le détail ›";display:block;font-size:10px;color:var(--primary,#ffde00);margin-top:6px}' +
+    '.l10d-open:hover{background:rgba(255,255,255,.09)}.l10d-sec{margin:14px 0 8px;color:var(--primary,#ffde00);font-weight:bold;font-size:13px}.l10d-sec:first-child{margin-top:2px}' +
+    '.l10d-tx{min-width:0;flex:1}.l10d-tx small{display:block;color:#888;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+  document.head.appendChild(lst);
+  var fmtH = function (min) { return min >= 60 ? (Math.round(min / 6) / 10) + ' h' : Math.round(min) + ' min'; };
+  var dshort = function (t) { try { return new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
+  var dayAgo = function (t) { var d = Math.floor((Date.now() - new Date(t).getTime()) / 864e5); return d < 1 ? "aujourd'hui" : d === 1 ? 'hier' : 'il y a ' + d + ' j'; };
+  var bd = function (txt, col) { return '<span class="l10d-bd" style="color:' + col + '">' + txt + '</span>'; };
+  var plr = function (n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); };
+  var CAP = 300;
+
+  function memberRow(u, right) {
+    return '<div class="l10d-row"><img class="l10l-av" style="width:30px;height:30px" src="' + esc(pic(u.pic)) + '" alt=""><div class="l10d-tx"><b>' + esc(u.u) + '</b>' + (u.email ? '<small>' + esc(u.email) + '</small>' : '') + '</div><span class="l10d-n" style="text-align:right;line-height:1.5">' + right + '</span></div>';
+  }
+  function titleRow(id, inner) { return '<div class="l10d-row' + (id ? ' l10d-open' : '') + '"' + (id ? ' data-id="' + esc(id) + '" style="cursor:pointer" title="Ouvrir la fiche"' : '') + '>' + inner + '</div>'; }
+  function vipBadges(u) { return (u.lifetime ? bd('Illimité', '#2ecc71') : '') + (u.vip ? ' ' + bd(u.duo ? 'Duo' : 'Solo', u.duo ? '#e67e22' : '#3498db') : ''); }
+  function vipWhen(u) {
+    if (u.lifetime) return 'sans date de fin';
+    var d = Math.ceil((new Date(u.exp).getTime() - Date.now()) / 864e5);
+    return d > 0 ? 'expire dans ' + plr(d, 'jour') + ' (' + dshort(u.exp) + ')' : 'expiré le ' + dshort(u.exp);
+  }
+
+  function renderList() {
+    var L = $('l10d-l'), v = detView, q = ($('l10d-q').value || '').toLowerCase().trim(), h = '', sub = '';
+    var has = function () { if (!q) return true; for (var i = 0; i < arguments.length; i++) if (String(arguments[i] == null ? '' : arguments[i]).toLowerCase().indexOf(q) > -1) return true; return false; };
+    var more = function (n) { return n > CAP ? '<div class="l10d-empty">… ' + (n - CAP) + ' de plus : affine la recherche.</div>' : ''; };
+    var sec = function (t) { return '<div class="l10d-sec">' + t + '</div>'; };
+    var d = LST.data;
+
+    if (v.indexOf('cat-') === 0) {                                   // ---- catalogue (données déjà chargées dans le site)
+      var kind = v.slice(4), db = [];
+      try { db = moviesDB.filter(function (m) { return m && (kind === 'saga' ? m.type === 'saga' : (m.type !== 'saga' && kindOf(m) === kind)); }); } catch (e) {}
+      db.sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); });
+      var f = db.filter(function (m) { return has(m.title, m.year, m.genre); });
+      sub = plr(db.length, 'titre') + ' · clique sur un titre pour ouvrir sa fiche';
+      h = f.slice(0, CAP).map(function (m) {
+        return titleRow(kind === 'saga' ? '' : m.id, (m.poster ? '<img src="' + esc(m.poster) + '" alt="" loading="lazy" style="width:28px;height:42px;object-fit:cover;border-radius:4px">' : '') +
+          '<div class="l10d-tx"><b>' + esc(m.title) + '</b>' + (m.year ? ' <span style="color:#888;font-size:12px">(' + esc(String(m.year).slice(0, 4)) + ')</span>' : '') + '<small>' + esc(m.genre || '') + '</small></div>' +
+          '<span class="l10d-n">' + (m.rating ? '★ ' + esc(m.rating) : '') + '</span>');
+      }).join('') + more(f.length);
+    } else if (!d) { return; }
+    else if (v === 'members') {
+      var ms = d.members.slice().sort(function (a, b) { return b.at - a.at; }), mf = ms.filter(function (u) { return has(u.u, u.email); });
+      sub = plr(ms.length, 'membre') + ' · ' + ms.filter(function (u) { return u.vip; }).length + ' VIP · du plus récent au plus ancien';
+      h = mf.slice(0, CAP).map(function (u) { return memberRow(u, vipBadges(u) + ' ' + dayAgo(u.at) + '<br><span style="font-weight:400;color:#888">inscrit le ' + dshort(u.at) + '</span>'); }).join('') + more(mf.length);
+    } else if (v === 'new') {
+      var now = Date.now(), n7 = d.members.filter(function (u) { return now - u.at < 7 * 864e5; }).sort(function (a, b) { return b.at - a.at; });
+      var n30 = d.members.filter(function (u) { var a = now - u.at; return a >= 7 * 864e5 && a < 30 * 864e5; }).sort(function (a, b) { return b.at - a.at; });
+      var row = function (u) { return memberRow(u, vipBadges(u) + ' ' + dayAgo(u.at) + '<br><span style="font-weight:400;color:#888">' + dshort(u.at) + '</span>'); };
+      var nvx = function (n) { return n + ' nouveau' + (n > 1 ? 'x' : ''); };
+      sub = nvx(n7.length) + ' cette semaine · ' + nvx(n7.length + n30.length) + ' sur 30 jours';
+      var a7 = n7.filter(function (u) { return has(u.u, u.email); }), a30 = n30.filter(function (u) { return has(u.u, u.email); });
+      h = sec('Ces 7 derniers jours (' + n7.length + ')') + (a7.map(row).join('') || '<div class="l10d-empty">Aucun nouveau membre.</div>') + sec('Il y a 8 à 30 jours (' + n30.length + ')') + (a30.map(row).join('') || '<div class="l10d-empty">Aucun.</div>');
+    } else if (v === 'vip') {
+      var act = d.members.filter(function (u) { return u.vip; }).sort(function (a, b) { return (b.lifetime - a.lifetime) || (new Date(a.exp || 0) - new Date(b.exp || 0)); });
+      var old = d.members.filter(function (u) { return u.vipOld; }).sort(function (a, b) { return new Date(b.exp || 0) - new Date(a.exp || 0); });
+      var duo = act.filter(function (u) { return u.duo; }).length;
+      sub = plr(act.length, 'membre') + ' VIP actif' + (act.length > 1 ? 's' : '') + ' · ' + duo + ' Duo · ' + act.filter(function (u) { return u.lifetime; }).length + ' illimité(s) · ' + plr(old.length, 'ancien') + ' VIP expiré' + (old.length > 1 ? 's' : '');
+      var af = act.filter(function (u) { return has(u.u, u.email); }), of = old.filter(function (u) { return has(u.u, u.email); });
+      h = sec('VIP actifs (' + act.length + ')') + (af.map(function (u) { return memberRow(u, vipBadges(u) + '<br><span style="font-weight:400;color:#aaa">' + esc(vipWhen(u)) + '</span>'); }).join('') || '<div class="l10d-empty">Aucun VIP.</div>') +
+        sec('Anciens VIP, abonnement terminé (' + old.length + ')') + (of.map(function (u) { return memberRow(u, '<span style="font-weight:400;color:#aaa">' + esc(vipWhen(u)) + '</span>'); }).join('') || '<div class="l10d-empty">Aucun.</div>');
+    } else if (v === 'watch') {
+      var ws = d.members.filter(function (u) { return u.min > 0; }).sort(function (a, b) { return b.min - a.min; }), tot = ws.reduce(function (s, u) { return s + u.min; }, 0), wf = ws.filter(function (u) { return has(u.u, u.email); });
+      sub = fmtH(tot) + ' au total (estimation) · ' + plr(ws.length, 'membre') + ' ont regardé quelque chose';
+      h = wf.slice(0, CAP).map(function (u, i) { return memberRow(u, '<span style="color:#fff">' + fmtH(u.min) + '</span><br><span style="font-weight:400;color:#888">' + (tot ? Math.round(u.min / tot * 100) : 0) + ' % du total</span>'); }).join('') + more(wf.length);
+    } else if (v === 'comments') {
+      var cf = d.comments.filter(function (c) { return has(c.u, c.title, c.text); });
+      sub = plr(d.comments.length, 'avis') + ' récent' + (d.comments.length > 1 ? 's' : '') + ' (les 300 derniers)';
+      h = cf.map(function (c) { return titleRow(c.movieId, '<div class="l10d-tx"><b>' + esc(c.u) + '</b> <span style="color:#888;font-size:12px">sur ' + esc(c.title || c.movieId) + '</span><div style="color:#ccc;font-size:13px;margin-top:3px;white-space:normal">' + esc(c.text) + '</div></div><span class="l10d-n">' + dayAgo(c.date) + '</span>'); }).join('') || '<div class="l10d-empty">Aucun avis.</div>';
+    } else if (v === 'reports') {
+      var rs = d.reports.slice().sort(function (a, b) { return (a.status === 'En attente' ? 0 : 1) - (b.status === 'En attente' ? 0 : 1); }), rf = rs.filter(function (r) { return has(r.u, r.title, r.message, (r.types || []).join(' ')); });
+      sub = d.reports.filter(function (r) { return r.status === 'En attente'; }).length + ' en attente · ' + d.reports.length + ' au total';
+      h = rf.map(function (r) { return titleRow(r.movieId, '<div class="l10d-tx"><b>' + esc(r.title || r.movieId) + '</b> ' + bd(r.status === 'En attente' ? 'En attente' : 'Résolu', r.status === 'En attente' ? '#e67e22' : '#2ecc71') + '<small>par ' + esc(r.u) + ' · ' + esc((r.types || []).join(', ')) + (r.message ? ' · ' + esc(r.message) : '') + '</small></div><span class="l10d-n">' + dayAgo(r.date) + '</span>'); }).join('') || '<div class="l10d-empty">Aucun signalement.</div>';
+    } else if (v === 'wishes') {
+      var pend = d.wishes.filter(function (w) { return w.status !== 'Ajouté' && has(w.title, w.by); }).sort(function (a, b) { return b.votes - a.votes; }), done = d.wishes.filter(function (w) { return w.status === 'Ajouté' && has(w.title, w.by); });
+      var wr = function (w) { return titleRow(w.movieId, '<div class="l10d-tx"><b>' + esc(w.title) + '</b> ' + bd(esc(w.type || ''), '#888') + '<small>demandé par ' + esc(w.by) + ' · ' + esc(w.status) + '</small></div><span class="l10d-n">' + plr(w.votes, 'vote') + '</span>'); };
+      sub = d.wishes.filter(function (w) { return w.status !== 'Ajouté'; }).length + ' à traiter · ' + d.wishes.filter(function (w) { return w.status === 'Ajouté'; }).length + ' ajoutées';
+      h = sec('À traiter') + (pend.map(wr).join('') || '<div class="l10d-empty">Rien à traiter.</div>') + sec('Ajoutées') + (done.slice(0, CAP).map(wr).join('') || '<div class="l10d-empty">Aucune.</div>');
+    } else if (v === 'sugg') {
+      var sf = d.suggestions.filter(function (g) { return has(g.pseudo, g.pain, g.idea, (g.wants || []).join(' ')); });
+      sub = plr(d.suggestions.length, 'suggestion') + ' · le détail complet est dans « Suggestions & évaluations »';
+      h = sf.map(function (g) { return '<div class="l10d-row"><div class="l10d-tx"><b>' + esc(g.pseudo) + '</b> ' + bd(esc(g.status || ''), '#888') + '<small style="white-space:normal">' + esc((g.wants || []).join(', ')) + (g.pain ? ' · Agacé par : ' + esc(g.pain) : '') + (g.idea ? ' · Idée : ' + esc(g.idea) : '') + '</small></div><span class="l10d-n">' + (g.nps != null ? g.nps + '/10 · ' : '') + dayAgo(g.date) + '</span></div>'; }).join('') || '<div class="l10d-empty">Aucune suggestion.</div>';
+    }
+    $('l10d-s').textContent = sub;
+    L.innerHTML = h || '<div class="l10d-empty">Aucun résultat.</div>';
+  }
+  function openList(view) {
+    detView = view; var m = modal(), H = HEAD[view];
+    $('l10d-h').innerHTML = '<i class="fas ' + H[0] + '"></i> ' + H[1];
+    $('l10d-q').value = ''; $('l10d-s').textContent = ''; $('l10d-l').innerHTML = '<div class="l10d-empty">Chargement…</div>';
+    m.classList.add('open');
+    if (view.indexOf('cat-') === 0) return renderList();
+    if (LST.data && Date.now() - LST.at < 30000) return renderList();
+    fetch(API_URL + '/api/admin/stats-lists', { headers: { authorization: tok() } }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+      if (!d || !d.success) throw new Error((d && d.message) || 'Le serveur doit être mis à jour (server.js).');
+      LST = { data: d, at: Date.now() }; if (detView === view) renderList();
+    }).catch(function (e) { $('l10d-l').innerHTML = '<div class="l10d-empty">' + esc(e.message || 'Erreur de chargement.') + '</div>'; });
+  }
   document.addEventListener('click', function (e) {
-    var k = e.target.closest && e.target.closest('#fxd-adv .fxd-k.l10d');
+    var o = e.target.closest && e.target.closest('#l10d-l .l10d-open[data-id]');
+    if (o) { $('l10d-modal').classList.remove('open'); openTitle(o.dataset.id); }
+  });
+
+  document.addEventListener('click', function (e) {
+    var k = e.target.closest && e.target.closest('#fxd-adv .fxd-k.l10d, #analytics-overlay .stat-card.l10d');
     if (k) openDetail(k.dataset.l10d);
   });
 })();
