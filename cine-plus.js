@@ -131,17 +131,17 @@
   };
 
   // --- Chrono de lecture ---
-  var cur = null, secs = 0, paused = false, resumeHint = 0, hintOff = false, seenMarked = false;
+  var cur = null, secs = 0, watched = 0, started = false, paused = false, resumeHint = 0, hintOff = false, seenMarked = false;
   var overlayOpen = function () { var o = $('player-overlay'); return !!o && o.style.display === 'block'; };
   function curKey() { var m = gm(); return m ? m.id + '#' + (m.type === 'serie' ? ge() : 0) : ''; }
   function sync() {
     var k = overlayOpen() ? curKey() : '';
     if ((cur && cur.key) === k) return;
     commit();
-    if (!k) { cur = null; secs = 0; return; }
+    if (!k) { cur = null; secs = 0; watched = 0; started = false; return; }
     var m = gm(), ep = m.type === 'serie' ? ge() : 0, sv = P[m.id];
     cur = { key: k, id: m.id, ep: ep, serie: m.type === 'serie' };
-    secs = 0; resumeHint = 0; hintOff = true; paused = false; seenMarked = isSeen(m.id, ep);
+    secs = 0; watched = 0; started = false; resumeHint = 0; hintOff = true; paused = false; seenMarked = isSeen(m.id, ep);
     refreshBar();
   }
   function commit() { if (cur && secs >= 5) touch(cur.id, { ep: cur.ep, lang: gl() }); }
@@ -150,15 +150,29 @@
     try {
       sync(); if (!cur) return;
       var box = $('video-container');
-      if (box && box.querySelector('iframe') && !paused && document.visibilityState === 'visible') {
-        secs++;
-        if (cur.serie && !seenMarked && secs >= SEEN_AFTER) { seenMarked = true; setSeen(cur.id, cur.ep, true); decorateEpisodes(); }
+      /* le compteur ne tourne que si le membre a CLIQUÉ dans le lecteur (sinon un lecteur simplement ouvert comptait comme « regardé ») */
+      if (box && box.querySelector('iframe') && started && !paused && document.visibilityState === 'visible') {
+        secs++; watched++;
+        if (cur.serie && !seenMarked && watched >= SEEN_AFTER) { seenMarked = true; setSeen(cur.id, cur.ep, true); decorateEpisodes(); }
         if (secs % 15 === 0) commit();
       }
       renderTimer();
     } catch (e) {}
   }, 1000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { try { commit(); flush(true); } catch (e) {} } });
+  // Clic dans le lecteur : la fenêtre perd le focus au profit de l'iframe -> la lecture est considérée comme lancée
+  window.addEventListener('blur', function () {
+    setTimeout(function () {
+      var a = document.activeElement, box = $('video-container');
+      if (a && a.tagName === 'IFRAME' && box && box.contains(a)) { started = true; paused = false; }
+    }, 0);
+  });
+  // Nouvelle iframe (autre épisode / lecteur / langue) : on attend de nouveau un clic
+  function watchBox() {
+    var box = $('video-container'); if (!box || box._lk10w) return; box._lk10w = 1;
+    try { new MutationObserver(function () { started = false; paused = false; }).observe(box, { childList: true }); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchBox); else watchBox();
   window.addEventListener('pagehide', function () { try { commit(); flush(true); } catch (e) {} });
 
   // --- Barre sous la vidéo : chrono, réglage, épisode précédent / suivant ---
