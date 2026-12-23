@@ -50,5 +50,5 @@
     if (n) n.classList.toggle('on', logged);
   }
   refresh();
-  setInterval(refresh, 800);
+  setInterval(function () { if (!document.hidden) refresh(); }, 3000);
 })();
