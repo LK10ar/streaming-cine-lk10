@@ -809,14 +809,16 @@
   var TR_MAP = { 'tendances-slider': 'mix', 'series-tendance-slider': 'tv', 'films-animes-tendance-slider': 'fa', 'series-animes-tendance-slider': 'sa', 'top10-series-slider': 'topTv', 'top10-series-animes-slider': 'topSa', 'top10-films-animes-slider': 'topFa' };
   var TOP_IDS = { 'top10-series-slider': 'topTv', 'top10-series-animes-slider': 'topSa', 'top10-films-animes-slider': 'topFa' };   /* les Top 10 « secondaires » (le Top 10 des films est top10-slider) */
   var TR_MIN = 6;                       /* en dessous, la rangée garde son ancien contenu */
+  /* téléphone / économie de données : 2 fois moins de pages TMDB demandées (22 requêtes au lieu de 44) */
+  var PGK = ((window.matchMedia && matchMedia('(max-width: 820px)').matches) || (navigator.connection && navigator.connection.saveData)) ? 0.5 : 1;
   function trPages(path, params, pages) {
-    var a = []; for (var p = 1; p <= pages; p++) a.push(tmdb(path, (params ? params + '&' : '') + 'page=' + p).then(function (r) { return r.results || []; }).catch(function () { return []; }));
+    pages = Math.max(1, Math.round(pages * PGK)); var a = []; for (var p = 1; p <= pages; p++) a.push(tmdb(path, (params ? params + '&' : '') + 'page=' + p).then(function (r) { return r.results || []; }).catch(function () { return []; }));
     return Promise.all(a).then(function (rs) { return [].concat.apply([], rs); });
   }
   function slim(x, kind) { return { m: kind || (x.media_type === 'tv' ? 'tv' : 'film'), t: x.title || x.name || '', o: x.original_title || x.original_name || '', y: (x.release_date || x.first_air_date || '').slice(0, 4), d: x.release_date || x.first_air_date || '', p: Math.round((x.popularity || 0) * 10) / 10, v: x.vote_average || 0, c: x.vote_count || 0 }; }
   function loadTrending() {
     if (TR.p) return TR.p;
-    var c = null; try { c = JSON.parse(sessionStorage.getItem('fx_trend5')); } catch (e) {}
+    var c = null; try { c = JSON.parse(localStorage.getItem('fx_trend5')); } catch (e) {}
     if (c && Date.now() - c.t < 3 * 3600e3) { TR.raw = c.d; return (TR.p = Promise.resolve()); }
     var an = 'with_genres=16&with_original_language=ja&sort_by=popularity.desc', dsc = 'sort_by=popularity.desc&include_adult=false', f = function (k) { return function (r) { return r.map(function (x) { return slim(x, k); }); }; };
     TR.p = Promise.all([
@@ -828,7 +830,7 @@
       trPages('/discover/movie', an + '&vote_count.gte=5&primary_release_date.gte=' + new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10), 2)
     ]).then(function (r) {
       TR.raw = { md: f('film')(r[0]), td: f('tv')(r[1]), mw: f('film')(r[2]), tw: f('tv')(r[3]), pm: f('film')(r[4]), pt: f('tv')(r[5]), at: f('tv')(r[6]), am: f('film')(r[7]), dm: f('film')(r[8]), dt: f('tv')(r[9]), ar: f('film')(r[10]) };
-      try { sessionStorage.setItem('fx_trend5', JSON.stringify({ t: Date.now(), d: TR.raw })); } catch (e) {}
+      try { localStorage.setItem('fx_trend5', JSON.stringify({ t: Date.now(), d: TR.raw })); } catch (e) {}
     }).catch(function () { TR.p = null; });
     return TR.p;
   }
