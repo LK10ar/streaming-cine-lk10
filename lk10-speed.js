@@ -129,7 +129,7 @@
   /* =====================================================================================
      3. CATALOGUE : mémorisé sur l'appareil (affichage immédiat) + mise à jour en arrière-plan
      ===================================================================================== */
-  var T0 = Date.now(), firstCat = true, pending = null, origFetch = W.fetch ? W.fetch.bind(W) : null;
+  var T0 = Date.now(), firstCat = true, origFetch = W.fetch ? W.fetch.bind(W) : null;
   function uidOf(init) {
     try {
       var h = init && init.headers, t = h && (h.authorization || h.Authorization || (h.get && h.get('authorization')));
@@ -139,8 +139,26 @@
   }
   function sig(s) { var h = 5381, n = s.length; for (var i = 0; i < n; i += 3) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return n + ':' + h; }
   function resp(text) { return new Response(text, { status: 200, headers: { 'Content-Type': 'application/json' } }); }
-  function readCache(k) { try { var o = JSON.parse(LS.getItem(k)); return o && o.text && Date.now() - o.t < 14 * 864e5 ? o : null; } catch (e) { return null; } }
-  function saveCache(k, text) { try { LS.setItem(k, JSON.stringify({ t: Date.now(), text: text })); } catch (e) { try { LS.removeItem(k); } catch (x) {} } }
+  /* IndexedDB : accepte des dizaines de Mo (le localStorage est limité à environ 5) */
+  function idb(mode, fn) {
+    return new Promise(function (ok) {
+      try {
+        var o = W.indexedDB.open('lk10', 1);
+        o.onupgradeneeded = function () { o.result.createObjectStore('cat'); };
+        o.onerror = function () { ok(null); };
+        o.onsuccess = function () {
+          try {
+            var tx = o.result.transaction('cat', mode), rq = fn(tx.objectStore('cat'));
+            tx.oncomplete = function () { o.result.close(); ok(rq.result || null); };
+            tx.onerror = tx.onabort = function () { o.result.close(); ok(null); };
+          } catch (e) { ok(null); }
+        };
+      } catch (e) { ok(null); }
+    });
+  }
+  function readCache(k) { return idb('readonly', function (s) { return s.get(k); }); }
+  function saveCache(k, text) { return idb('readwrite', function (s) { return s.put({ text: text }, k); }); }
+  function verOf(text) { var m = /"v":(\d+)/.exec(text.slice(0, 80)); return m ? m[1] : ''; }
   function fresh(input, init) { return origFetch(input, init).then(function (r) { return r.ok ? r.text() : null; }); }
   function applyFresh(text) {
     try {
@@ -154,23 +172,26 @@
     } catch (e) {}
   }
   function catalogFetch(input, init) {
-    var uid = uidOf(init), key = 'lk10_cat2_' + uid, cached = (CFG.CATALOG_CACHE && uid) ? readCache(key) : null;
-    if (firstCat && cached) {
-      firstCat = false;
-      fresh(input, init).then(function (txt) {
-        if (!txt) return;
-        saveCache(key, txt);
-        if (sig(txt) !== sig(cached.text)) applyFresh(txt);
-      }).catch(function () {});
-      return Promise.resolve(resp(cached.text));
-    }
+    var uid = uidOf(init), key = 'cat_' + uid, first = firstCat;
     firstCat = false;
-    return origFetch(input, init).then(function (r) {
-      if (!r.ok || !CFG.CATALOG_CACHE || !uid) return r;
-      return r.clone().text().then(function (txt) { saveCache(key, txt); return r; }).catch(function () { return r; });
+    function network() {
+      return origFetch(input, init).then(function (r) {
+        if (!r.ok || !uid) return r;
+        return r.clone().text().then(function (txt) { if (verOf(txt)) saveCache(key, txt); return r; });
+      });
+    }
+    if (!CFG.CATALOG_CACHE || !uid || !first) return network();
+    return readCache(key).then(function (c) {
+      if (!c || !c.text) return network();
+      var bg = {}; for (var k in init) if (k !== 'signal') bg[k] = init[k];
+      fresh(input + '&v=' + verOf(c.text), bg).then(function (txt) {
+        if (!txt || !verOf(txt)) return;                 // « même version » : rien à télécharger
+        saveCache(key, txt); applyFresh(txt);
+      }).catch(function () {});
+      return resp(c.text);
     });
   }
-  try { Object.keys(W.localStorage).forEach(function (k) { if (k.indexOf('lk10_cat_') === 0) LS.removeItem(k); }); } catch (e) {}
+  try { Object.keys(W.localStorage).forEach(function (k) { if (k.indexOf('lk10_cat') === 0) LS.removeItem(k); }); } catch (e) {}
   if (origFetch) {
     W.fetch = function (input, init) {
       try {
