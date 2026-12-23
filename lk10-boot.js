@@ -8,7 +8,8 @@
   function getJson(path, ms) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms);
     return fetch(API_URL + path, { headers: { authorization: token() }, signal: c.signal })
-      .then(function (r) { if (!r.ok) throw new Error('erreur ' + r.status); return r.json(); })
+      .then(function (r) { if (r.status === 503) return r.json().then(function (d) { var e = new Error('préparation'); e.preparing = d.preparing || 0; throw e; });
+        if (!r.ok) throw new Error('erreur ' + r.status); return r.json(); })
       .finally(function () { clearTimeout(t); });
   }
 
@@ -35,7 +36,12 @@
     busy = true;
     var slow = setTimeout(function () { status('1/3 · Réveil du serveur (jusqu’à 1 minute)…'); }, 1500);
     function attempt(n) {
-      return getJson('/api/movies', 60000).catch(function (e) {
+      return getJson('/api/movies', 90000).catch(function (e) {
+        if (e.preparing !== undefined) {
+          clearTimeout(slow);
+          status('Préparation du catalogue… ' + e.preparing + ' fiches');
+          return new Promise(function (ok) { setTimeout(ok, 5000); }).then(function () { return attempt(1); });
+        }
         if (n >= 3 || /40[13]|429/.test(e.message)) throw e;
         status('2/3 · Nouvel essai ' + (n + 1) + '/3…');
         return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return attempt(n + 1); });
@@ -63,7 +69,7 @@
     return getJson('/api/movie-links/' + encodeURIComponent(m.id), 30000).then(function (d) {
       if (!d.success) throw new Error(d.message);
       var f = nettoyerLiensUqload(nettoyerLiensAbyss(d.movie));
-      Object.keys(f).forEach(function (k) { if (k.indexOf('iframe_') === 0 || k === 'episodes') m[k] = f[k]; });
+      Object.keys(f).forEach(function (k) { if (k.indexOf('iframe_') === 0 || k === 'episodes' || k === 'desc') m[k] = f[k]; });
       m._full = true;
     });
   }
