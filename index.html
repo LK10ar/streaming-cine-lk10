@@ -12,9 +12,14 @@
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="preconnect" href="https://backend-cin-lk10.onrender.com" crossorigin>
+    <link rel="preconnect" href="https://wsrv.nl" crossorigin>
+    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"></noscript>
+    <script>/* Le serveur Render s'endort quand personne ne vient : on le réveille dès l'ouverture de la page (pendant l'écran d'accueil) */
+    try { fetch('https://backend-cin-lk10.onrender.com/', { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(function () {}); } catch (e) {}</script>
     
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous" defer></script>
+    <!-- Chart.js (tableau de bord admin) : chargé à la demande par lk10-speed.js -->
 
   
 
@@ -1508,6 +1513,7 @@ function finishCover() {
 <script>/* retour depuis vip.html / changement de profil : on saute l'écran de chargement */
 (function(){try{var q=new URLSearchParams(location.search),skip=q.get('from')==='vip'||sessionStorage.getItem('lk10_skipcover')==='1'||/vip\.html/.test(document.referrer);sessionStorage.removeItem('lk10_skipcover');if(!skip)return;var c=document.getElementById('cover-page');if(!c)return;var v=document.getElementById('cover-video');if(v){try{v.pause();v.removeAttribute('src');v.load();}catch(e){}v.remove();}c.style.transition='none';c.classList.add('is-loading');setTimeout(function(){try{finishCover();}catch(e){c.style.display='none';}},0);if(q.get('from'))history.replaceState(null,'',location.pathname);}catch(e){}})();
 </script>
+<script src="lk10-speed.js"></script>
 <script src="lk10-resume.js"></script>
 <script src="lk10-profiles.js"></script>
 <script src="lk10-cover-tv.js"></script>
