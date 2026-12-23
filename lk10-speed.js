@@ -154,7 +154,7 @@
     } catch (e) {}
   }
   function catalogFetch(input, init) {
-    var uid = uidOf(init), key = 'lk10_cat_' + uid, cached = (CFG.CATALOG_CACHE && uid) ? readCache(key) : null;
+    var uid = uidOf(init), key = 'lk10_cat2_' + uid, cached = (CFG.CATALOG_CACHE && uid) ? readCache(key) : null;
     if (firstCat && cached) {
       firstCat = false;
       fresh(input, init).then(function (txt) {
@@ -170,11 +170,12 @@
       return r.clone().text().then(function (txt) { saveCache(key, txt); return r; }).catch(function () { return r; });
     });
   }
+  try { Object.keys(W.localStorage).forEach(function (k) { if (k.indexOf('lk10_cat_') === 0) LS.removeItem(k); }); } catch (e) {}
   if (origFetch) {
     W.fetch = function (input, init) {
       try {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
-        if (/\/api\/movies(\?|$)/.test(url) && (!init || !init.method || String(init.method).toUpperCase() === 'GET')) return catalogFetch(input, init);
+        if (/\/api\/movies(\?|$)/.test(url) && (!init || !init.method || String(init.method).toUpperCase() === 'GET')) return catalogFetch(url.indexOf('?') < 0 ? url + '?light=1' : url, init);
       } catch (e) {}
       return origFetch(input, init);
     };
