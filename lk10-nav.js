@@ -134,6 +134,6 @@
   /* ---------- Démarrage ---------- */
   try { history.replaceState({ lk10id: 0 }, ''); } catch (e) {}
   pushOwn(true);                                         // « garde » : le premier Retour ne quitte pas le site
-  setInterval(sync, 350);
+  setInterval(function () { if (!document.hidden) sync(); }, 900);
   ['click', 'keyup', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(sync, 60); setTimeout(sync, 400); }, true); });
 })();
