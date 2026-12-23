@@ -921,9 +921,16 @@
     tv.forEach(function (m) { used[m.id] = 1; });
     return {
       top: tf, topTv: ts, topFa: tfa, topSa: tsa, mix: mix, tv: tv,
-      fa: match(R.mw, R.am).filter(film).filter(isAnimeItem).filter(free).slice(0, 30),
-      sa: match(R.tw, R.at).filter(serie).filter(isAnimeItem).filter(free).slice(0, 30)
+      fa: padAnime(match(R.mw, R.am).filter(film).filter(isAnimeItem).filter(free), 'film', free),
+      sa: padAnime(match(R.tw, R.at).filter(serie).filter(isAnimeItem).filter(free), 'serie', free)
     };
+  }
+  /* Complète un carrousel animés jusqu'à 30 avec le catalogue (les plus récents, puis les mieux notés) */
+  function padAnime(list, type, free) {
+    var have = {}; list.forEach(function (m) { have[m.id] = 1; });
+    var rest = DB().filter(function (m) { return m.type === type && !have[m.id] && free(m) && m.poster && isAnimeItem(m) && notHP(m); })
+      .sort(function (a, b) { return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0) || (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0); });
+    return list.concat(rest).slice(0, 30);
   }
   function applyTrending() {
     var L = trLists(); if (!L) return; TR.lists = L;
