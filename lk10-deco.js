@@ -112,10 +112,11 @@
 
   /* Pause de la neige + déco cachée quand un film / une bande-annonce est ouvert */
   busyTimer = setInterval(function () {
+    if (document.hidden) return;
     var o = $('player-overlay'), t = $('trailer-overlay');
     busy = !!((o && getComputedStyle(o).display !== 'none') || (t && getComputedStyle(t).display !== 'none'));
     syncHide();
-  }, 400);
+  }, 1000);
   window.addEventListener('resize', function () { setHeaderVar(); });
 
   /* ====================== LECTURE DU RÉGLAGE (tout le monde) ====================== */
