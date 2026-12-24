@@ -57,12 +57,12 @@
       btn.onclick = function () {
         if (!confirm(question + ' ' + m.username + ' ?')) return;
         btn.disabled = true;
-        call(path, typeof body === 'function' ? body() : body).then(function () { open(m.email); })
+        call(path, typeof body === 'function' ? body() : body).then(function () { open(m.email, m.username); })
           .catch(function (e) { btn.disabled = false; alert('Erreur : ' + e.message); });
       };
       b.appendChild(btn);
     }
-    var vip = function (plan) { return function () { return { email: m.email, plan: plan, duo: duo.checked }; }; };
+    var vip = function (plan) { return function () { return { email: m.email, user: m.username, plan: plan, duo: duo.checked }; }; };
     action('+ 1 mois', 'Ajouter 1 mois de VIP à', '/api/admin/member/vip', vip('month'));
     action('+ 1 an', 'Ajouter 1 an de VIP à', '/api/admin/member/vip', vip('year'));
     action('Illimité', 'Donner le VIP illimité à', '/api/admin/member/vip', vip('life'));
@@ -79,9 +79,9 @@
     titles(b, 'À voir plus tard', m.watchlater);
   }
 
-  function open(email) {
+  function open(email, user) {
     box().appendChild(el('p', 'Chargement…'));
-    call('/api/admin/member?email=' + encodeURIComponent(email)).then(function (d) { render(d.member); })
+    call('/api/admin/member?email=' + encodeURIComponent(email || '') + '&user=' + encodeURIComponent(user || '')).then(function (d) { render(d.member); })
       .catch(function (e) { box().appendChild(el('p', 'Erreur : ' + e.message)); });
   }
 
@@ -93,8 +93,11 @@
       var text = row.textContent || '';
       if (text.indexOf('inscrit le') < 0) continue;
       if (text.split('inscrit le').length !== 2) return;       // clic sur la liste entière, pas sur un membre
-      var mails = [].filter.call(row.querySelectorAll('*'), function (x) { return !x.children.length && MAIL.test(x.textContent.trim()); });
-      if (mails.length) { e.stopPropagation(); open(mails[mails.length - 1].textContent.trim()); }
+      /* 1er texte de la ligne = le pseudo ; l'e-mail n'existe pas sur les anciens comptes */
+      var walk = D.createTreeWalker(row, NodeFilter.SHOW_TEXT), texts = [], node;
+      while ((node = walk.nextNode())) { var v = node.textContent.trim(); if (v) texts.push(v); }
+      var mail = texts.filter(function (v) { return MAIL.test(v); }).pop() || '';
+      if (texts.length) { e.stopPropagation(); open(mail, texts[0]); }
       return;
     }
   }, true);
