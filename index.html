@@ -3346,6 +3346,7 @@ document.getElementById('home-logo').onclick = () => { closeProfilePage(); showH
 
     function finalizeAccess() {
         hasAccess = true;
+        isVipUser = !!(currentUser && currentUser.isVip) || isAdminUnlocked;   // statut VIP du compte (connexion manuelle comprise)
         document.getElementById('discord-overlay').style.display = 'none';
         document.body.classList.remove('no-scroll');
         document.getElementById('vip-diamond').style.display = isVipUser ? 'block' : 'none';
@@ -6798,7 +6799,7 @@ function buildNetflixHome() {
         }
     });
 </script>
-    <script src="lk10-boot.js"></script>
+    <script src="lk10-boot.js"></script><script src="lk10-qualite.js"></script>
     <script src="cine-fx.js?v=3"></script>
     <script src="cine-profile.js"></script>
     <script src="avatars-data.js"></script>
