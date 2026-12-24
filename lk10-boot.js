@@ -64,16 +64,48 @@
   };
 
   /* ---------- Liens : seulement pour la fiche ouverte, jamais enregistrés sur le PC ---------- */
-  function fetchLinks(m) {
-    if (!m || m._full || m.type === 'saga') return Promise.resolve();
+  function splitPoster(o) {
+    if (o.poster && o.poster.indexOf('|||') > -1) { var p = o.poster.split('|||'); o.poster = p[0]; o.backdrop = p[1]; }
+    return o;
+  }
+  /* La fiche COMPLÈTE, relue dans la base (tous les champs, pas seulement les liens) */
+  function fetchLinks(m, force) {
+    if (!m || m.type === 'saga' || (m._full && !force)) return Promise.resolve();
     return getJson('/api/movie-links/' + encodeURIComponent(m.id), 30000).then(function (d) {
       if (!d.success) throw new Error(d.message);
-      var f = nettoyerLiensUqload(nettoyerLiensAbyss(d.movie));
-      Object.keys(f).forEach(function (k) { if (k.indexOf('iframe_') === 0 || k === 'episodes' || k === 'desc') m[k] = f[k]; });
+      Object.assign(m, splitPoster(nettoyerLiensUqload(nettoyerLiensAbyss(d.movie))));
       m._full = true;
     });
   }
+
+  /* Après un enregistrement réussi : la mémoire du site est mise à jour tout de suite */
+  var sendRequest = W.fetch;
+  W.fetch = function (input, init) {
+    var p = sendRequest.apply(W, arguments);
+    if (!init || init.method !== 'POST' || !/\/api\/admin\/movies$/.test(String(input))) return p;
+    return p.then(function (r) {
+      return r.clone().json().then(function (d) {
+        if (d.success) {
+          var saved = JSON.parse(init.body);
+          Object.keys(saved).forEach(function (k) { if (saved[k] === null || (saved[k] === '' && /^(desc|rating|year|poster)$/.test(k))) delete saved[k]; });
+          splitPoster(saved);
+          var list = [moviesDB.find(function (x) { return x.id === saved.id; }), currentMovie];
+          list.forEach(function (m) { if (m && m.id === saved.id) { Object.assign(m, saved); m._full = false; } });
+        }
+        return r;
+      }).catch(function () { return r; });
+    });
+  };
+
   loaded.then(function () {
+    /* « Modifier » relit toujours la fiche dans la base avant de remplir le formulaire */
+    var editForm = W.openEditMode;
+    W.openEditMode = function () {
+      var m = currentMovie;
+      if (!m || m.type === 'saga') return editForm.apply(this, arguments);
+      fetchLinks(m, true).then(function () { if (box) box.style.display = 'none'; editForm(); })
+        .catch(function (e) { status('Fiche non relue (' + e.message + '), reclique sur le crayon.'); });
+    };
     var open = W.openP;
     W.openP = function (id) {
       var self = this, args = arguments, m = moviesDB.find(function (x) { return x.id === id; });
