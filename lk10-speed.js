@@ -183,12 +183,15 @@
     if (!CFG.CATALOG_CACHE || !uid || !first) return network();
     return readCache(key).then(function (c) {
       if (!c || !c.text) return network();
-      var bg = {}; for (var k in init) if (k !== 'signal') bg[k] = init[k];
-      fresh(input + '&v=' + verOf(c.text), bg).then(function (txt) {
-        if (!txt || !verOf(txt)) return;                 // « même version » : rien à télécharger
-        saveCache(key, txt); applyFresh(txt);
-      }).catch(function () {});
-      return resp(c.text);
+      /* On demande d'abord au serveur si la liste a changé : jamais de liste périmée à l'écran.
+         Inchangée = réponse minuscule et on garde le cache ; serveur injoignable = cache. */
+      return origFetch(input + '&v=' + verOf(c.text), init).then(function (r) {
+        if (!r.ok) return resp(c.text);
+        return r.text().then(function (txt) {
+          if (!verOf(txt)) return resp(c.text);
+          saveCache(key, txt); return resp(txt);
+        });
+      }, function () { return resp(c.text); });
     });
   }
   try { Object.keys(W.localStorage).forEach(function (k) { if (k.indexOf('lk10_cat') === 0) LS.removeItem(k); }); } catch (e) {}
