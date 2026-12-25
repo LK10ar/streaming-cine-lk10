@@ -1,12 +1,6 @@
 /* Ciné LK10 — lk10-nav.js : BOUTON RETOUR du navigateur / du téléphone / de la télécommande
-   Avant : le site n'ajoutait rien à l'historique du navigateur, donc « Retour » = on quittait le site.
-   Maintenant, « Retour » fait ce qu'on attend, dans cet ordre :
-     1) ferme la fenêtre ouverte par-dessus (lecteur, bande-annonce, notifications, paramètres, fiche acteur, demandes, panels admin,
-        « Demander une invitation », menu mobile...)
-     2) puis ramène à l'accueil depuis une autre page (catalogue, profil, wishboard, sagas, fiche saga)
-     3) puis, tout en haut sur l'accueil : un message « Appuie encore une fois sur Retour pour quitter » (2e appui = on quitte vraiment)
-   Le mode cinéma (lk10-cinema.js) garde sa propre gestion : Retour quitte d'abord le plein écran, puis ferme le lecteur.
-   À ajouter dans index.html, TOUT EN DERNIER (après lk10-vip-admin.js) :  <script src="lk10-nav.js"></script> */
+   À ajouter dans index.html, TOUT EN DERNIER (après lk10-direct.js et lk10-vip-admin.js) :
+   <script src="lk10-nav.js?v=2"></script> */
 (function () {
   'use strict';
   if (!window.history || !history.pushState) return;
@@ -16,9 +10,17 @@
   var hasCls = function (id, c) { var e = $(id); return !!e && e.classList.contains(c); };
   var call = function (name) { try { if (typeof window[name] === 'function') { window[name](); return true; } } catch (e) { console.warn('lk10-nav', name, e); } return false; };
   var hide = function (id) { var e = $(id); if (e) e.style.display = 'none'; };
+  var findId = function (arr, id) { for (var i = 0; i < arr.length; i++) { if (arr[i].id === id) return i; } return -1; };
 
   /* ---------- Les « couches » qu'on peut fermer, de la plus haute à la plus basse ---------- */
   var LAYERS = [
+    {
+      open: function () { var e = $('lk10-direct'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; },
+      close: function () {
+        if (window.lk10Direct && typeof window.lk10Direct.close === 'function') window.lk10Direct.close();
+        else { var e = $('lk10-direct'); if (e) e.hidden = true; }
+      }
+    },
     { open: function () { return hasCls('wl-modal', 'open'); }, close: function () { $('wl-modal').classList.remove('open'); } },
     { open: function () { return hasCls('vipk-modal', 'open'); }, close: function () { $('vipk-modal').classList.remove('open'); } },
     { open: function () { return !!$('pf-edit'); }, close: function () { var e = $('pf-edit'); if (e) e.remove(); } },
@@ -36,7 +38,6 @@
     { open: function () { var n = $('main-nav'); return !!n && n.classList.contains('active') && window.innerWidth <= 992; }, close: function () { call('closeMobileMenu'); } }
   ];
 
-  /* Page affichée : 'home' = accueil (la base), tout le reste compte comme « une page à quitter » */
   function pageKey() {
     if (vis('profile-page')) return 'profile';
     if (vis('wishboard-page')) return 'wish';
@@ -59,7 +60,7 @@
     if (access()) {
       var k = pageKey();
       if (k === 'home') seenHome = true;
-      else if (seenHome) r.push(PAGE);          // on ne compte une « page » qu'après avoir vu l'accueil une fois (évite le chargement initial)
+      else if (seenHome) r.push(PAGE);
     }
     return r;
   }
@@ -67,7 +68,7 @@
   /* ---------- Suivi de l'historique du navigateur ---------- */
   var uid = 0, ents = [], fwd = [], quiet = false, quietTimer = 0, armed = false, armTimer = 0, asOwn = false, asGuard = false;
   var origPush = history.pushState;
-  history.pushState = function (st, t, u) {        // intercepte AUSSI les entrées ajoutées par lk10-cinema.js
+  history.pushState = function (st, t, u) {
     var id = ++uid;
     ents.push({ id: id, own: asOwn, guard: asGuard });
     fwd = [];
@@ -91,12 +92,11 @@
     clearTimeout(d._t); d._t = setTimeout(function () { d.style.opacity = '0'; }, 2300);
   }
 
-  /* Met l'historique en phase avec ce qui est ouvert à l'écran */
   function sync() {
     if (quiet || cinemaOn()) return;
     var n = openLayers().length, own = ownLayerCount();
     if (n > own) { for (var i = own; i < n; i++) pushOwn(false); }
-    else if (n < own) {                                  // fermé avec la croix / un bouton : on enlève l'entrée d'historique en trop, sans rien déclencher
+    else if (n < own) {
       var k = own - n, tail = ents.slice(-k);
       if (tail.length === k && tail.every(function (e) { return e.own && !e.guard; })) {
         quiet = true; clearTimeout(quietTimer); quietTimer = setTimeout(function () { quiet = false; }, 600);
@@ -111,20 +111,30 @@
 
   window.addEventListener('popstate', function () {
     var id = (history.state && history.state.lk10id) || 0;
-    var idx = id === 0 ? -1 : ents.findIndex(function (e) { return e.id === id; });
-    if (id !== 0 && idx < 0) {                           // « Avancer » : on restaure puis on laisse sync() remettre d'aplomb
-      var fi = fwd.findIndex(function (e) { return e.id === id; });
+    var idx = id === 0 ? -1 : findId(ents, id);
+    if (id !== 0 && idx < 0) {
+      var fi = findId(fwd, id);
       if (fi >= 0) ents = ents.concat(fwd.splice(0, fi + 1));
       setTimeout(sync, 0); return;
     }
     var removed = ents.splice(idx + 1);
     if (!removed.length) return;
     fwd = removed.concat(fwd).slice(0, 30);
-    if (quiet) { quiet = false; clearTimeout(quietTimer); setTimeout(sync, 60); return; }      // nettoyage interne, pas un vrai « Retour »
-    var layers = removed.filter(function (e) { return e.own && !e.guard; }).length;            // les entrées du cinéma ne sont pas les nôtres : il les gère
+    if (quiet) {
+      quiet = false;
+      clearTimeout(quietTimer);
+      window.__lk10DirectClosedAt = 0;
+      setTimeout(sync, 60);
+      return;
+    }
+    var layers = removed.filter(function (e) { return e.own && !e.guard; }).length;
+    if (layers > 0 && window.__lk10DirectClosedAt && Date.now() - window.__lk10DirectClosedAt < 350) {
+      window.__lk10DirectClosedAt = 0;
+      layers--;
+    }
     for (var i = 0; i < layers; i++) closeTop();
     if (removed.some(function (e) { return e.guard; })) {
-      if (!layers && armed) { armed = false; clearTimeout(armTimer); try { history.back(); } catch (e) {} return; }   // 2e appui : on quitte vraiment
+      if (!layers && armed) { armed = false; clearTimeout(armTimer); try { history.back(); } catch (e) {} return; }
       if (!layers) { armed = true; toast('Appuie encore une fois sur Retour pour quitter'); clearTimeout(armTimer); armTimer = setTimeout(function () { armed = false; }, 2500); }
       pushOwn(true);
     }
@@ -133,7 +143,7 @@
 
   /* ---------- Démarrage ---------- */
   try { history.replaceState({ lk10id: 0 }, ''); } catch (e) {}
-  pushOwn(true);                                         // « garde » : le premier Retour ne quitte pas le site
+  pushOwn(true);
   setInterval(function () { if (!document.hidden) sync(); }, 900);
   ['click', 'keyup', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(sync, 60); setTimeout(sync, 400); }, true); });
 })();
