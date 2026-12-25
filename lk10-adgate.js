@@ -35,7 +35,7 @@
   var AUTO_FULLSCREEN = true; // true = le film se lance directement en plein écran | false = c'est au spectateur de le faire
   var SOURCES_BTN   = true;   // true = bouton « Sources » sur la vidéo | false = pas de bouton
   var SOURCES_HIDE_MS = 3500; // le bouton se cache tout seul après ce délai (en millisecondes)
-  var NO_SANDBOX_SERVERS = ['dood', 'mov'];   // lecteurs qui ne démarrent pas dans un iframe sandboxé : enlève un nom ici pour tester avec le bloqueur de pub
+  var NO_SANDBOX_SERVERS = ['dood', 'mov', 'fluxora'];   // lecteurs qui ne démarrent pas dans un iframe sandboxé : enlève un nom ici pour tester avec le bloqueur de pub
   var VIP_ADBLOCK   = true;   // true = BLOQUEUR DE PUB pour les VIP/admin : les lecteurs (Vidzy, Uqload...) n'ont plus le droit d'ouvrir de pub ni de rediriger la page
   var AB_KEY        = 'lk10_adblock';   // le VIP peut le couper dans « Sources » (si un lecteur refuse de démarrer) : '0' = coupé
   var TOTAL         = AD_SCRIPTS.length;
@@ -507,6 +507,7 @@
     var U = vf ? d.iframe_uqload : (d.iframe_uqload_vostfr || d.iframe_uqload);
     var D = vf ? d.iframe_dood : (d.iframe_dood_vostfr || d.iframe_dood);
     var M = vf ? d.iframe_mov : (d.iframe_mov_vostfr || d.iframe_mov);
+    var F = vf ? d.iframe_fluxora : (d.iframe_fluxora_vostfr || d.iframe_fluxora);
     var out = [];
     if (P && isPrivileged()) out.push({ k: 'premium', label: 'Premium', icon: 'fa-crown' });
     if (V) out.push({ k: 'vidzy', label: 'Vidzy', icon: 'fa-bolt' });
@@ -516,6 +517,7 @@
     }
     if (D) out.push({ k: 'dood', label: 'Dood', icon: 'fa-play-circle' });
     if (M) out.push({ k: 'mov', label: 'Mov', icon: 'fa-play-circle' });
+    if (F) out.push({ k: 'fluxora', label: 'Fluxora', icon: 'fa-play-circle' });
     return out;
   }
   function listLangs() {
