@@ -19,7 +19,7 @@
   var adguard = link('https://adguard.com/fr/welcome.html', 'AdGuard');
   var SECTIONS = [
     ['pc', '💻 Sur ordinateur', ['<b>' + firefox + '</b> avec l’extension <b>uBlock Origin</b> (le plus efficace).',
-      '<b>Chrome ou Edge</b> : l’extension <b>uBlock Origin Lite</b> ou <b>AdGuard</b>.', 'Ou le navigateur <b>' + brave + '</b>.']],
+      '<b>Chrome ou Edge</b> : l’extension <b>uBlock Origin Lite</b> ou <b>AdGuard</b>.', 'Ou les navigateurs <b>' + brave + '</b> ou <b>Opera</b>.']],
     ['android', '🤖 Sur Android', ['<b>' + brave + '</b> : touche le lion et règle le blocage des pubs sur <b>Agressif</b>.',
       '<b>' + firefox + '</b> avec l’extension <b>uBlock Origin</b>.',
       'Pour tout le téléphone : Paramètres → Réseau → <b>DNS privé</b> → dns.adguard-dns.com']],
@@ -65,6 +65,15 @@
       'Installe <b>AdGuard</b> depuis l’App Store.', 'Ouvre <b>Réglages</b> → <b>Apps</b> → <b>Safari</b> → <b>Extensions</b>.',
       'Active toutes les extensions <b>AdGuard</b>.', 'Ouvre l’application AdGuard et active la protection.',
       'Recharge Ciné LK10 dans Safari.']],
+    ['android', '⭕', 'Opera sur Android', '#e0192d', yt('tuto Opera Android activer bloqueur de pub'), [
+      'Installe <b>Opera</b> depuis le Play Store.', 'Touche le <b>menu ou l’icône Opera</b>, puis <b>Paramètres</b>.',
+      'Active <b>Bloqueur de publicités</b>.', 'Ouvre Ciné LK10 dans Opera, connecte-toi et recharge la page.']],
+    ['ios', '⭕', 'Opera sur iPhone', '#e0192d', yt('tuto Opera iPhone bloquer les pubs'), [
+      'Installe <b>Opera</b> depuis l’App Store.', 'Ouvre le <b>menu</b>, puis <b>Paramètres</b>.',
+      'Active le <b>blocage des publicités</b>.', 'Ouvre Ciné LK10 et recharge la page.']],
+    ['pc', '⭕', 'PC : Opera', '#e0192d', yt('tuto Opera PC activer bloqueur de pub'), [
+      'Installe <b>' + link('https://www.opera.com/fr', 'Opera') + '</b>.', 'Ouvre les <b>Paramètres</b> (Alt + P).',
+      'Dans la partie protection de la vie privée, active <b>Bloquer les publicités</b>.', 'Recharge Ciné LK10.']],
     ['pc', '🦊', 'PC : Firefox + uBlock', '#7542e5', yt('tuto installer uBlock Origin Firefox PC'), [
       'Installe <b>' + firefox + '</b>.', 'Ouvre le menu <b>☰</b> → <b>Extensions et thèmes</b>.',
       'Cherche <b>uBlock Origin</b> (auteur : Raymond Hill).', 'Clique sur <b>Ajouter à Firefox</b>.', 'Recharge Ciné LK10.']],
@@ -79,10 +88,15 @@
   function more(mine) {
     var w = $('lka'), b = w.querySelector('.b');
     b.classList.add('big');
-    var order = GUIDES.slice().sort(function (x, y) { return (y[0] === mine) - (x[0] === mine); });
+    var GROUPS = [['android', '🤖 Android'], ['ios', '🍎 iPhone / iPad (iOS)'], ['pc', '💻 Ordinateur']]
+      .sort(function (x, y) { return (y[0] === mine) - (x[0] === mine); });
     function grid() {
-      b.innerHTML = '<button class="x" data-a="ok">✕</button><h3>🛡️ Tous les guides anti-pub</h3><p>Choisis ton appareil et ton outil.</p><div class="grid">' +
-        order.map(function (g, i) { return '<div class="card" data-g="' + i + '" style="background:linear-gradient(160deg,' + g[3] + ',#111)"><i>' + g[1] + '</i><b>' + g[2] + '</b></div>'; }).join('') + '</div>';
+      b.innerHTML = '<button class="x" data-a="ok">✕</button><h3>🛡️ Tous les guides anti-pub</h3><p>Choisis ton appareil et ton outil.</p>' +
+        GROUPS.map(function (gr) {
+          return '<h4>' + gr[1] + '</h4><div class="grid">' + GUIDES.map(function (g, i) {
+            return g[0] !== gr[0] ? '' : '<div class="card" data-g="' + i + '" style="background:linear-gradient(160deg,' + g[3] + ',#111)"><i>' + g[1] + '</i><b>' + g[2] + '</b></div>';
+          }).join('') + '</div>';
+        }).join('');
       b.scrollTop = 0;
     }
     function detail(g) {
@@ -94,7 +108,7 @@
     }
     b.onclick = function (e) {
       var c = e.target.closest('[data-g]');
-      if (c) { e.stopPropagation(); detail(order[c.getAttribute('data-g')]); }
+      if (c) { e.stopPropagation(); detail(GUIDES[c.getAttribute('data-g')]); }
       else if (e.target.getAttribute('data-back')) { e.stopPropagation(); grid(); }
     };
     grid();
