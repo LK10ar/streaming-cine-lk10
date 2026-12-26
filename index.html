@@ -6846,10 +6846,15 @@ function buildNetflixHome() {
 
         const el = document.createElement('div');
         el.className = 'lk10-support-popup';
-        el.innerHTML = '<span>Merci de votre présence, n’hésitez pas à me soutenir !</span><button type="button" aria-label="Fermer">×</button>';
+        el.innerHTML = '<img src="asset/logolk10.png" alt="" style="flex:none;height:48px;max-width:90px;object-fit:contain"><span>Merci de votre présence, n’hésitez pas à me soutenir ! <strong style="color:#ffde00">LK10</strong></span><b>10s</b><button type="button" aria-label="Fermer">×</button>';
         el.querySelector('button').onclick = () => { frame.dataset.lk10Closed = frame.src; el.remove(); };
         box.appendChild(el);
-        setTimeout(() => { frame.dataset.lk10Closed = frame.src; el.remove(); }, 5000);
+        let reste = 10;
+        const minuteur = setInterval(() => {
+            if (!el.isConnected) return clearInterval(minuteur); // fermé avec × ou source changée
+            el.querySelector('b').textContent = --reste + 's';
+            if (reste <= 0) { clearInterval(minuteur); frame.dataset.lk10Closed = frame.src; el.remove(); }
+        }, 1000);
     }
 
     // Un clic dans une iframe d'un autre domaine n'est pas visible : on le déduit de la perte de focus de la page.
