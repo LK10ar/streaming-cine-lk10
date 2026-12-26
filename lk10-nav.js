@@ -14,6 +14,7 @@
 
   /* ---------- Les « couches » qu'on peut fermer, de la plus haute à la plus basse ---------- */
   var LAYERS = [
+    { open: function () { var e = $('lkm-sheet'); return !!e && e.classList.contains('open') && getComputedStyle(e).display !== 'none'; }, close: function () { $('lkm-sheet').className = ''; } },
     {
       open: function () { var e = $('lk10-direct'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; },
       close: function () {
