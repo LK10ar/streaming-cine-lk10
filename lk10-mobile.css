@@ -1,0 +1,46 @@
+/* Ciné LK10 — version mobile selon la maquette (≤768px, hors mode télé) */
+#lkm-bar,#lkm-tabs,#lkm-sheet{display:none}
+@media (max-width:768px){
+html:not(.lk10-tv){
+  body{background:#0f0f0f;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  header{background:#0f0f0f!important;border:0!important;border-image:none!important}
+  .burger-menu,#main-nav,.random-btn-header,#user-profile-nav,#lk10-tv-btn{display:none!important}
+  header:not(.lkm-search) .search-box{display:none!important}
+  header.lkm-search .search-box{display:flex;flex:1}
+  header.lkm-search .logo{display:none}
+
+  #lkm-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1100;background:#0f0f0f;border-top:1px solid #222;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}
+  #lkm-bar button{flex:1;min-height:48px;background:none;border:0;color:#aaa;font:700 11px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:5px}
+  #lkm-bar i{font-size:19px}
+  #lkm-bar .on{color:var(--primary,#ffde00)}
+
+  #lkm-tabs{display:flex;gap:8px;padding:10px 15px;overflow-x:auto}
+  #lkm-tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#222;color:#fff;font-weight:700}
+  #lkm-tabs .on{background:var(--primary,#ffde00);color:#000}
+
+  .hero-carousel{margin:0 15px 16px!important;width:calc(100% - 30px)!important;border-radius:12px;overflow:hidden;border:1px solid rgba(255,222,0,.3)}
+  .netflix-slider{gap:8px;overflow-x:auto;scroll-snap-type:x proximity}
+  .netflix-slider .netflix-card{flex:0 0 96px;width:96px}
+  .slider-arrow{display:none!important}
+
+  .wb-filters{display:flex;overflow-x:auto;gap:8px}
+  .wb-filters button{flex:none;border-radius:999px;min-height:44px}
+  #wb-grid{grid-template-columns:1fr!important}
+  .wb-btn-ask{width:100%;min-height:48px;justify-content:center}
+
+  #lkm-sheet.open{display:block;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.75);padding:24px 14px}
+  #lkm-sheet>div{max-width:300px;max-height:100%;overflow-y:auto;background:#222;border-radius:16px;padding:10px}
+  #lkm-sheet button{display:block;width:100%;min-height:48px;text-align:left;padding:0 14px;background:none;border:0;border-radius:10px;color:#fff;font-weight:700;font-size:14px}
+  #lkm-sheet .main{background:var(--primary,#ffde00);color:#000;text-align:center}
+  #lkm-sheet.profil>div{max-width:none}
+  #lkm-sheet.profil button{background:#1b1b1e;margin-bottom:8px}
+
+  #lk10-deco-root .dcn-fix,#lk10-deco-root .dcn-btrain,#lk10-deco-root .dc-treebtn{bottom:64px}
+}}
+/* mini-lecteur TV et messages au-dessus de la barre du bas */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  #lk10-direct{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
+  #lk10-direct #ld-flot.ld-mini{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+  #lk10-status,#lk10-nav-toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+}}
