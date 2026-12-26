@@ -1,5 +1,5 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=7"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=9"></script> */
 (function () {
   'use strict';
   var D = document;
@@ -7,8 +7,8 @@
   var FLUXORA_BASE = 'https://fluxora.sbs/embed/tv/';
   var FETCH_LIMIT = 120;      // plafond autorisé par server.js
   var PAGE_SIZE = 30;         // cartes par rangée (et par « Afficher plus »)
-  var PUB_URL = '';           // adresse de ta publicité ('' = pas de pub)
-  var PUB_SECONDES = 8;       // délai avant de pouvoir passer la pub
+  var PUB_LIEN = 'https://www.effectivecpmnetwork.com/exh1ik3em3?key=a02d5dd03c41c4a47edc9531a22b8fb6';
+  var PUB_SECONDES = 5;
   var lang = 'fr', pays = '', limiteGrille = 30, lecture = 0, minuteriePub = 0;
   var MAX_CACHE_PAGES = 20;   // jusqu'à 2 400 chaînes en cache local ; au-delà, pagination serveur
 
@@ -37,6 +37,7 @@
   function getToken() {
     try { return localStorage.getItem('monBadgeCineLK10') || ''; } catch (e) { return ''; }
   }
+  function vip() { try { return !!isVipUser; } catch (e) { return false; } }
   function admin() { try { return !!isAdminUnlocked; } catch (e) { return false; } }
   function acces() { try { return !!hasAccess; } catch (e) { return false; } }
 
@@ -121,8 +122,8 @@
   }
 
   var T = {
-    fr: { now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', skip:'Passer', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
-    en: { now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', skip:'Skip', tab:'Open in a new tab', del:'Remove this channel' }
+    fr: { now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', wait:'Lancement dans', go:'Lancer la chaîne', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
+    en: { now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', wait:'Starting in', go:'Play channel', tab:'Open in a new tab', del:'Remove this channel' }
   };
   try { if (localStorage.getItem('lk10Lang') === 'en') lang = 'en'; } catch (e) {}
   function t(k) { return T[lang][k]; }
@@ -130,25 +131,27 @@
 
   var P = '#lk10-direct ';
   var style = el('style', {},
-    '#lk10-direct{position:fixed;inset:0;z-index:100000;background:#0b0b0e;color:#fff;overflow:auto;padding:0 4vw 60px}' +
+    '#lk10-direct{position:fixed;inset:0;z-index:100000;background:#151515;color:#fff;overflow:auto;padding:0 4vw 60px}' +
     '#lk10-direct[hidden],#lk10-direct [hidden]{display:none!important}' +
     P+'*{box-sizing:border-box}' +
     P+'button,'+P+'input,'+P+'select,'+P+'a{font:inherit;color:#fff;background:#1b1b21;border:2px solid transparent;border-radius:999px;padding:9px 16px;cursor:pointer;text-decoration:none}' +
     P+'button:focus-visible,'+P+'input:focus,'+P+'select:focus,'+P+'a:focus-visible{outline:none;border-color:#fff}' +
     P+'button:disabled{opacity:.4}' +
-    P+'.rouge,'+P+'[aria-pressed="true"]{background:#e50914}' +
+    P+'.rouge,'+P+'[aria-pressed="true"]{background:var(--primary,#ffde00);color:#000}' +
     P+'.verre{background:rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}' +
-    '.ld-nav{position:sticky;top:12px;z-index:5;width:max-content;max-width:100%;margin:12px auto;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(22,22,28,.88);backdrop-filter:blur(14px);overflow-x:auto;white-space:nowrap}' +
+    '.ld-nav{position:sticky;top:12px;z-index:5;width:max-content;max-width:100%;height:auto;min-height:0;margin:12px auto;scrollbar-width:none;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(22,22,28,.88);backdrop-filter:blur(14px);overflow-x:auto;white-space:nowrap}' +
+    '.ld-nav::-webkit-scrollbar{display:none}' +
     '.ld-logo-site{font-weight:900;margin:0 8px}#ld-liens{display:flex;gap:4px}' +
     P+'.ld-nav a,'+P+'.ld-nav button{padding:6px 12px;flex-shrink:0;background:transparent}' +
-    P+'.ld-nav [aria-pressed="true"]{background:#e50914}' +
-    '.ld-hero{position:relative;min-height:480px;border-radius:22px;padding:40px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px;background:#2a0c10 center/cover}' +
+    P+'.ld-nav [aria-pressed="true"]{background:var(--primary,#ffde00);color:#000}' +
+    '.ld-hero{position:relative;min-height:480px;border-radius:22px;padding:40px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px;background:#151515 center/cover}' +
     '.ld-texte{max-width:620px;min-width:0}.ld-texte h2{font-size:clamp(2.2rem,6vw,4.6rem);line-height:1.02;margin:8px 0 12px;overflow-wrap:anywhere}' +
-    '.ld-texte p{color:#ddd;margin:0 0 12px}.ld-pastille{display:inline-block;background:#e50914;border-radius:999px;padding:5px 12px;font-weight:700;font-size:.85rem;margin-right:10px}' +
-    '.ld-barreprog{height:5px;max-width:420px;background:#ffffff33;border-radius:9px;margin-bottom:10px}.ld-barreprog i{display:block;height:100%;background:#e50914;border-radius:9px}' +
+    '.ld-texte p{color:#ddd;margin:0 0 12px}.ld-pastille{display:inline-block;background:var(--primary,#ffde00);color:#000;border-radius:999px;padding:5px 12px;font-weight:700;font-size:.85rem;margin-right:10px}' +
+    '.ld-barreprog{height:5px;max-width:420px;background:#ffffff33;border-radius:9px;margin-bottom:10px}.ld-barreprog i{display:block;height:100%;background:var(--primary,#ffde00);color:#000;border-radius:9px}' +
     '.ld-boutons{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 12px}' +
     '.ld-carte-verre{width:220px;flex-shrink:0;border-radius:20px;padding:24px;text-align:center}' +
     '.ld-logo{width:100%;height:80px;object-fit:contain;display:block}.ld-init{display:block;font-size:1.8rem;font-weight:900;line-height:80px;text-align:center}' +
+    '.ld-texte .ld-pastille,.ld-carte-verre .ld-pastille{color:#000}' +
     '.ld-titre-section{margin:28px 0 12px;font-size:1.2rem}' +
     '.ld-une{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}' +
     P+'.ld-tuile{display:flex;align-items:center;gap:10px;text-align:left;border-radius:14px;padding:10px;min-width:0}' +
@@ -160,13 +163,13 @@
     '.ld-cats{margin-top:14px}#ld-puces{display:flex;gap:8px;overflow-x:auto;flex:1}#ld-puces button{flex-shrink:0}' +
     '.ld-lecteur{margin-top:20px;border-radius:18px;overflow:hidden;background:#141419}' +
     '#ld-cadre{position:relative;padding-top:56.25%;background:#000}#ld-cadre iframe{position:absolute;inset:0;width:100%;height:100%;border:0}' +
-    P+'#ld-skip{position:absolute;right:14px;bottom:14px;background:#000c}.ld-etiquette{position:absolute;left:14px;top:14px;z-index:1;background:#000c;padding:4px 10px;border-radius:8px}' +
+    '.ld-pub{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center}' +
     '.ld-barre{flex-wrap:wrap;padding:12px}.ld-barre .ld-badge{width:60px}.ld-barre .ld-logo{height:40px}.ld-barre .ld-init{font-size:1rem;line-height:40px}' +
     '.ld-tete{margin:30px 0 10px;flex-wrap:wrap}.ld-tete h3{margin:0}.ld-tete span{color:#999;margin-right:auto}' +
     '.ld-rail{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-behavior:smooth}' +
     P+'.ld-chaine{flex:0 0 230px;min-width:0;padding:0;border-radius:16px;overflow:hidden;text-align:left;background:#15151a}' +
-    P+'.ld-chaine[aria-pressed="true"]{border-color:#e50914;background:#15151a}' +
-    '.ld-chaine .ld-badge{display:block;padding:18px;background:radial-gradient(ellipse at top,#e5091488,transparent 70%)}' +
+    P+'.ld-chaine[aria-pressed="true"]{border-color:var(--primary,#ffde00);background:#15151a}' +
+    '.ld-chaine .ld-badge{display:block;padding:18px;background:radial-gradient(ellipse at top,rgba(255,222,0,.35),transparent 70%)}' +
     '.ld-chaine .ld-logo,.ld-chaine .ld-init{background:#08080a;border-radius:12px;padding:10px;height:100px}.ld-chaine .ld-init{line-height:80px}' +
     '.ld-chaine .ld-txt{display:block;background:#23232b;padding:10px 14px}' +
     P+'.ld-rail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}' +
@@ -204,8 +207,8 @@
     page = el('div', { id:'lk10-direct', role:'dialog', 'aria-modal':'true', 'aria-label':'TV en direct' });
     page.hidden = true;
     page.innerHTML =
-      '<nav class="ld-nav"><span class="ld-logo-site">Ciné LK10</span><span id="ld-liens"></span><button type="button" id="ld-loupe" aria-label="Recherche">🔍</button>' +
-        '<button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-login"></button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></nav>' +
+      '<div class="ld-nav" role="navigation"><span class="ld-logo-site">Ciné LK10</span><span id="ld-liens"></span><button type="button" id="ld-loupe" aria-label="Recherche">🔍</button>' +
+        '<button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-login"></button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></div>' +
       '<div class="ld-hero"></div><h3 class="ld-titre-section" id="ld-top"></h3><div class="ld-une"></div>' +
       '<div class="ld-panneau"><div class="ld-recherche"><input type="search" id="ld-q"><select id="ld-pays" aria-label="Pays"></select></div>' +
         '<div class="ld-cats"><div id="ld-puces"></div><button type="button" id="ld-suite" aria-label="Catégories suivantes">›</button></div></div>' +
@@ -217,7 +220,7 @@
     D.body.appendChild(page);
 
     /* Liens du menu : repris du menu du site */
-    var liens = D.querySelectorAll('#main-nav .nav-links a');
+    var liens = D.querySelectorAll('#main-nav .nav-links a.nav-link:not(#nav-film):not(#nav-serie)');
     Array.prototype.forEach.call(liens, function (src) {
       var ici = !!src.closest('#lk10-direct-nav');
       var b = el('button', { type:'button', 'aria-pressed':String(ici) }, src.textContent.trim());
@@ -235,7 +238,7 @@
     $('#ld-loupe').onclick = function () { $('#ld-q').focus(); safeScrollIntoView($('#ld-q')); };
     /* Connexion : clique le bouton du site (adapte le sélecteur au besoin) */
     $('#ld-login').onclick = function () {
-      var b = D.querySelector('#login-btn,.login-btn,#account-btn,[data-login]');
+      var b = D.querySelector('#user-profile-nav');
       if (b) { fermer(false); b.click(); }
     };
     $('#ld-q').oninput = function () { limiteGrille = PAGE_SIZE; appliquerFiltre(); };
@@ -284,7 +287,7 @@
     if (!c) return;
     var p = c.programme || {}, image = p.image || c.image;
     h.style.backgroundImage = 'linear-gradient(90deg,#08080af2 25%,#08080a55)' +
-      (image && /^https?:\/\/[^"\\]+$/.test(image) ? ',url("' + image + '")' : ',linear-gradient(120deg,#000,#5a0d14)');
+      (image && /^https?:\/\/[^"\\]+$/.test(image) ? ',url("' + image + '")' : ',linear-gradient(120deg,#000,#4a4100)');
     var g = el('div', { class:'ld-texte' });
     var deb = Date.parse(p.debut), fin = Date.parse(p.fin), horaire = deb && fin;
     g.appendChild(el('span', { class:'ld-pastille' }, t('now') + (horaire ? ' · ' + heure(deb) + ' – ' + heure(fin) : '')));
@@ -510,32 +513,30 @@
       .then(function () { setBusy(false); });
   }
 
-  /* Publicité dans le cadre, puis la chaîne.
-     Si ton site définit window.lk10Pub(cadre, terminer), c'est elle qui est utilisée. */
+  /* Même publicité que le lecteur de l'index : pas de pub pour les VIP et l'admin */
   function publicite(cadre, suite) {
-    var moi = lecture;
-    function terminer() {
-      if (moi !== lecture) return;
-      lecture++;
+    if (vip() || admin()) { suite(); return; }
+    var moi = lecture, reste = PUB_SECONDES;
+    var boite = el('div', { class:'ld-pub' });
+    boite.appendChild(el('strong', {}, t('pub')));
+    var b = el('button', { type:'button', id:'ld-skip' });
+    boite.appendChild(b);
+    cadre.appendChild(boite);
+    function tic() {
+      if (reste > 0) { b.disabled = true; b.textContent = t('wait') + ' ' + reste + ' s…'; reste--; return; }
       clearInterval(minuteriePub);
+      b.disabled = false;
+      b.textContent = '▶ ' + t('go');
+      b.className = 'rouge';
+    }
+    b.onclick = function () {
+      if (moi !== lecture) return;
+      window.open(PUB_LIEN, '_blank');
       vider(cadre);
       suite();
-    }
-    if (typeof window.lk10Pub === 'function') { window.lk10Pub(cadre, terminer); return; }
-    if (!PUB_URL) { terminer(); return; }
-    cadre.appendChild(el('span', { class:'ld-etiquette' }, t('pub')));
-    cadre.appendChild(el('iframe', { src:PUB_URL, title:t('pub'), allow:'autoplay' }));
-    var reste = PUB_SECONDES;
-    var b = el('button', { type:'button', id:'ld-skip' });
-    b.onclick = terminer;
-    function tic() {
-      b.disabled = reste > 0;
-      b.textContent = t('skip') + (reste > 0 ? ' (' + reste + ')' : '');
-      if (reste-- <= 0) clearInterval(minuteriePub);
-    }
+    };
     tic();
     minuteriePub = setInterval(tic, 1000);
-    cadre.appendChild(b);
   }
 
   function lire(c) {
@@ -547,7 +548,7 @@
     barre.appendChild(logo(c));
     barre.appendChild(textes(c, sousTitre(c)));
     var ext = el('a', { href:urlLecteur(c.slug), target:'_blank', rel:'noopener' }, t('tab'));
-    if (!PUB_URL && !window.lk10Pub) barre.appendChild(ext);
+    if (vip() || admin()) barre.appendChild(ext);
     if (admin()) barre.appendChild(bouton(t('del'), '', retirerChaine));
     var fermeture = bouton(t('close'), 'rouge', function () { arreter(); rangees(); });
     barre.appendChild(fermeture);
