@@ -161,10 +161,29 @@
 
   /* après une pub qui remplace la page : on rouvre la fiche au lieu de l'accueil */
   var player = D.getElementById('player-overlay');
+  var resume = null;   // fiche à rouvrir après un rechargement
   try {
     var last = JSON.parse(localStorage.getItem('lkm_watch') || 'null');
-    if (last && Date.now() - last.t < 600000 && !/[?&]watch=/.test(location.search)) history.replaceState(history.state, '', '?watch=' + encodeURIComponent(last.id));
+    if (last && Date.now() - last.t < 600000) resume = last.id;
+    if (resume && !/[?&]watch=/.test(location.search)) history.replaceState(history.state, '', '?watch=' + encodeURIComponent(resume));
   } catch (e) {}
+  if (resume && player && window.matchMedia('(max-width:768px)').matches) {
+    /* voile « Reprise » : ni accueil, ni connexion, ni catalogue visibles pendant le rechargement */
+    var veil = make('div', 'lkm-veil'), start = Date.now();
+    veil.innerHTML = '<b>Reprise de votre film…</b>';
+    var stop = function () { clearInterval(timer); resume = null; veil.remove(); };
+    btn(veil, 'Annuler', function () { localStorage.removeItem('lkm_watch'); stop(); });
+    D.body.appendChild(veil);
+    var timer = setInterval(function () {
+      try {
+        if (getComputedStyle(player).display !== 'none') return stop();
+        if (hasAccess && moviesDB.some(function (m) { return m.id === resume; })) openP(resume);
+      } catch (e) {}
+      /* pas connecté au bout de 8 s, ou catalogue trop long : on rend la main */
+      var logged = false; try { logged = !!hasAccess; } catch (e) {}
+      if (Date.now() - start > (logged ? 90000 : 8000)) stop();
+    }, 700);
+  }
   /* retour sur une fiche : on passe l'écran d'accueil, sinon il recouvre le film */
   if (/[?&]watch=/.test(location.search)) {
     var cover = D.getElementById('cover-page'), video = D.getElementById('cover-video');
@@ -177,7 +196,7 @@
       if (getComputedStyle(player).display !== 'none' && currentMovie) {
         url.searchParams.set('watch', currentMovie.id);
         localStorage.setItem('lkm_watch', JSON.stringify({ id: currentMovie.id, t: Date.now() }));
-      } else { url.searchParams.delete('watch'); localStorage.removeItem('lkm_watch'); }
+      } else if (!resume) { url.searchParams.delete('watch'); localStorage.removeItem('lkm_watch'); }
       history.replaceState(history.state, '', url);
     } catch (e) {}
   }).observe(player, { attributes: true, attributeFilter: ['style'] });
