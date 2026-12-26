@@ -165,6 +165,12 @@
     var last = JSON.parse(localStorage.getItem('lkm_watch') || 'null');
     if (last && Date.now() - last.t < 600000 && !/[?&]watch=/.test(location.search)) history.replaceState(history.state, '', '?watch=' + encodeURIComponent(last.id));
   } catch (e) {}
+  /* retour sur une fiche : on passe l'écran d'accueil, sinon il recouvre le film */
+  if (/[?&]watch=/.test(location.search)) {
+    var cover = D.getElementById('cover-page'), video = D.getElementById('cover-video');
+    if (video) { video.pause(); video.remove(); }
+    if (cover) { try { finishCover(); } catch (e) {} cover.style.display = 'none'; }
+  }
   if (player) new MutationObserver(function () {
     try {
       var url = new URL(location.href);
