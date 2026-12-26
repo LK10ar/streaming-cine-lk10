@@ -158,4 +158,33 @@
 
   if (home) home.parentNode.insertBefore(tabs, home);
   D.body.appendChild(page); D.body.appendChild(sheet); D.body.appendChild(bar);
+
+  /* après une pub qui remplace la page : on rouvre la fiche au lieu de l'accueil */
+  var player = D.getElementById('player-overlay');
+  try {
+    var last = JSON.parse(localStorage.getItem('lkm_watch') || 'null');
+    if (last && Date.now() - last.t < 600000 && !/[?&]watch=/.test(location.search)) history.replaceState(history.state, '', '?watch=' + encodeURIComponent(last.id));
+  } catch (e) {}
+  if (player) new MutationObserver(function () {
+    try {
+      var url = new URL(location.href);
+      if (getComputedStyle(player).display !== 'none' && currentMovie) {
+        url.searchParams.set('watch', currentMovie.id);
+        localStorage.setItem('lkm_watch', JSON.stringify({ id: currentMovie.id, t: Date.now() }));
+      } else { url.searchParams.delete('watch'); localStorage.removeItem('lkm_watch'); }
+      history.replaceState(history.state, '', url);
+    } catch (e) {}
+  }).observe(player, { attributes: true, attributeFilter: ['style'] });
+
+  /* astuce anti-pub dans les Paramètres, pour les VIP seulement */
+  var reglages = D.getElementById('settings-overlay');
+  if (reglages) new MutationObserver(function () {
+    var vip = false; try { vip = isVipUser || isAdminUnlocked; } catch (e) {}
+    if (!vip || D.getElementById('lkm-antipub')) return;
+    var ref = [].filter.call(reglages.querySelectorAll('button'), function (b) { return b.textContent.trim() === 'Sécurité'; })[0];
+    if (!ref) return;
+    var c = make('div', 'lkm-antipub');
+    c.innerHTML = '<b>🛡️ Astuce anti-pub (VIP)</b><p>Le lecteur Premium peut refuser de démarrer avec un bloqueur de pub : désactive-le seulement pour lui. Si une pub s’ouvre, ferme-la ou fais Retour, la fiche se rouvre.</p>';
+    ref.parentNode.parentNode.insertBefore(c, ref.parentNode.nextSibling);
+  }).observe(reglages, { childList: true, subtree: true, attributes: true });
 })();
