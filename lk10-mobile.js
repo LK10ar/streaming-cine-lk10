@@ -16,17 +16,26 @@
 
   var sheet = make('div', 'lkm-sheet'), bar = make('div', 'lkm-bar'), tabs = make('div', 'lkm-tabs'), type = 'film';
   sheet.onclick = function (e) { if (e.target === sheet) sheet.className = ''; };
-  function openSheet(cls, items) {
+  function openSheet(name, items, cls) {
     sheet.innerHTML = ''; var box = D.createElement('div'); sheet.appendChild(box);
-    items.forEach(function (i) { btn(box, i[0], function () { leave(); i[1](); }, i[2]); });
-    sheet.className = 'open ' + cls;
+    var top = D.createElement('header'), h = D.createElement('h3'); h.textContent = name; top.appendChild(h); box.appendChild(top);
+    btn(top, '✕', function () { sheet.className = ''; }, 'x');
+    var list = D.createElement('section'); box.appendChild(list);
+    items.forEach(function (i) { btn(list, i[0], function () { sheet.className = ''; i[1](); }, i[2]); });
+    sheet.className = 'open ' + (cls || '');
   }
 
   var head = D.createElement('div'), title = D.createElement('h2'), feature = make('div', 'lkm-feature');
   head.className = 'lkm-head'; head.appendChild(title); tabs.appendChild(head);
   btn(head, 'Genres ▾', function () {
-    var k = type === 'serie' ? 'serie' : 'film';
-    openSheet('', GENRES_LIST.map(function (g) { return [g, function () { category(k, g); }]; }));
+    var word = { film: 'Film', serie: 'Série', anime: 'Animé' }[type], k = type === 'serie' ? 'serie' : 'film';
+    var random = ['<i class="fas fa-random"></i> ' + word + ' aléatoire', function () {
+      var list = moviesDB.filter(function (m) {
+        return m.type === (type === 'film' ? 'film' : 'serie') && (type !== 'anime' || /anime/i.test(m.genre || ''));
+      });
+      if (list.length) openP(list[Math.floor(Math.random() * list.length)].id);
+    }, 'main'];
+    openSheet('Genres', [random].concat(GENRES_LIST.map(function (g) { return [g, function () { category(k, g); }]; })), 'genres');
   });
   tabs.appendChild(feature);
   function hero(genre) {
@@ -142,13 +151,14 @@
   if (right) {
     var browse = make('button', 'lkm-browse'); browse.type = 'button'; browse.textContent = 'Parcourir';
     browse.onclick = function () {
-      openSheet('menu', [
-        ['Séries', function () { category('serie'); }],
-        ['Films', function () { category('film'); }],
-        ['Animés', function () { category('anime'); }],
-        ['Nouveautés', function () { showCatalogue(); }],
-        ['Mon Ciné LK10', function () { openProfilePage(); }],
-        ['Wishboard', function () { showWishboard(); }]
+      function go(icon, label, fn) { return ['<i class="fas fa-' + icon + '"></i>' + label, function () { leave(); fn(); }]; }
+      openSheet('Parcourir', [
+        go('tv', 'Séries', function () { category('serie'); }),
+        go('film', 'Films', function () { category('film'); }),
+        go('dragon', 'Animés', function () { category('anime'); }),
+        go('fire', 'Nouveautés', function () { showCatalogue(); }),
+        go('clock', 'Mon Ciné LK10', function () { openProfilePage(); }),
+        go('star', 'Wishboard', function () { showWishboard(); })
       ]);
     };
     right.insertBefore(browse, right.firstChild);
@@ -201,15 +211,34 @@
     } catch (e) {}
   }).observe(player, { attributes: true, attributeFilter: ['style'] });
 
-  /* astuce anti-pub dans les Paramètres, pour les VIP seulement */
+  /* guides anti-pub (lk10-astuces.js) : carte dans les Paramètres, pour les VIP */
+  function guides() { var b = D.getElementById('lka-btn'); if (b) b.click(); }
   var reglages = D.getElementById('settings-overlay');
   if (reglages) new MutationObserver(function () {
     var vip = false; try { vip = isVipUser || isAdminUnlocked; } catch (e) {}
-    if (!vip || D.getElementById('lkm-antipub')) return;
-    var ref = [].filter.call(reglages.querySelectorAll('button'), function (b) { return b.textContent.trim() === 'Sécurité'; })[0];
-    if (!ref) return;
-    var c = make('div', 'lkm-antipub');
-    c.innerHTML = '<b>🛡️ Astuce anti-pub (VIP)</b><p>Le lecteur Premium peut refuser de démarrer avec un bloqueur de pub : désactive-le seulement pour lui. Si une pub s’ouvre, ferme-la ou fais Retour, la fiche se rouvre.</p>';
-    ref.parentNode.parentNode.insertBefore(c, ref.parentNode.nextSibling);
+    var pane = reglages.querySelector('.lk-pane');
+    if (!vip || !pane || D.getElementById('lkm-antipub')) return;
+    var c = D.createElement('div'); c.id = 'lkm-antipub';
+    btn(c, '🛡️ Astuces anti-pub : voir les guides', function () { reglages.style.display = 'none'; guides(); });
+    pane.appendChild(c);
   }).observe(reglages, { childList: true, subtree: true, attributes: true });
+
+  /* TV en direct : les menus déroulants s'ouvrent comme les autres panneaux */
+  new MutationObserver(function () {
+    if (!window.matchMedia('(max-width:768px)').matches) return;
+    [].forEach.call(D.querySelectorAll('#lk10-direct select.ld-reste, #lk10-direct #ld-catsel'), function (sel) {
+      if (sel.lkm || !sel.options.length) return;
+      var b = D.createElement('button'); b.type = 'button'; b.className = 'lkm-select'; sel.lkm = b;
+      function label() { b.textContent = (sel.selectedIndex > -1 ? sel.options[sel.selectedIndex].text : '') + ' ▾'; }
+      b.onclick = function () {
+        openSheet(sel.id === 'ld-catsel' ? 'Catégories' : 'Autres chaînes', [].filter.call(sel.options, function (o) {
+          return sel.id === 'ld-catsel' || o.value;
+        }).map(function (o) {
+          return [o.text.replace(/</g, '&lt;'), function () { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); label(); }];
+        }));
+      };
+      sel.addEventListener('change', function () { setTimeout(label, 0); });
+      label(); sel.parentNode.insertBefore(b, sel);
+    });
+  }).observe(D.body, { childList: true, subtree: true });
 })();
