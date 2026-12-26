@@ -5836,7 +5836,7 @@ async function saveMovie() {
             const maxTicks = 25;
 
             const shuffleInterval = setInterval(() => {
-                const randomTemp = moviesDB[Math.floor(Math.random() * moviesDB.length)];
+                const pool = window.lkmPool || moviesDB, randomTemp = pool[Math.floor(Math.random() * pool.length)];
                 titleDisplay.innerText = randomTemp.title;
                 counter++;
                 progressFill.style.width = Math.min(100, (counter / maxTicks) * 100) + "%";
@@ -5852,7 +5852,8 @@ async function saveMovie() {
     }
 
     function finalizeRandomPick(diceIcon) {
-        const finalMovie = moviesDB[Math.floor(Math.random() * moviesDB.length)];
+        const pool = window.lkmPool || moviesDB, finalMovie = pool[Math.floor(Math.random() * pool.length)];
+        window.lkmPool = null;
         const titleDisplay = document.getElementById('random-title-display');
         const scannerText = document.querySelector('.scanning-text');
         const progressFill = document.getElementById('random-progress-fill');
@@ -6830,8 +6831,8 @@ function buildNetflixHome() {
     <script src="lk10-nav.js?v=2"></script>
     <script src="lk10-vip-link.js"></script>
     <script src="lk10-settings.js"></script>
-    <link rel="stylesheet" href="lk10-mobile.css?v=8">
-    <script src="lk10-mobile.js?v=8"></script>
+    <link rel="stylesheet" href="lk10-mobile.css?v=10">
+    <script src="lk10-mobile.js?v=10"></script>
     <script src="lk10-tv-plus.js?v=1"></script>
 
 <script id="lk10-fluxora">
