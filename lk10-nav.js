@@ -36,6 +36,7 @@
     { open: function () { return vis('analytics-overlay'); }, close: function () { call('closeAnalytics') || hide('analytics-overlay'); } },
     { open: function () { return vis('actor-overlay'); }, close: function () { call('closeActor') || hide('actor-overlay'); } },
     { open: function () { return vis('player-overlay'); }, close: function () { call('closeP') || hide('player-overlay'); } },
+    { open: function () { var e = $('lkm-page'); return !!e && e.classList.contains('open') && getComputedStyle(e).display !== 'none'; }, close: function () { $('lkm-page').className = ''; } },
     { open: function () { var n = $('main-nav'); return !!n && n.classList.contains('active') && window.innerWidth <= 992; }, close: function () { call('closeMobileMenu'); } }
   ];
 
