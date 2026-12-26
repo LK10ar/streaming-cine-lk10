@@ -127,6 +127,7 @@
     .edit-btn-player:hover { background: white; color: #3498db; }
     .video-box { width: 100%; aspect-ratio: 16 / 9; background: black; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
     .video-box iframe { width: 100% !important; height: 100% !important; border: none; }
+    .lk10-support-popup button { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 18px; cursor: pointer; pointer-events: auto; }
     .lk10-player-shell { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
     .lk10-support-popup { position: absolute; top: 10px; left: 10px; z-index: 5; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 6px; padding: 2px 2px 2px 12px; border-radius: 999px; background: rgba(0,0,0,.82); border: 1px solid rgba(255,222,0,.5); color: #fff; font-size: 12px; font-weight: 700; }
     .lk10-support-popup { top: auto; left: 6px; bottom: 19px; width: 380px; max-width: calc(100% - 12px); height: 112px; box-sizing: border-box; justify-content: space-between; border-radius: 12px; background: #0b0b12; pointer-events: none; }
@@ -6858,7 +6859,8 @@ function jouerFluxora(tmdbId, type = 'movie', lang = 'vf') {
 
         const el = document.createElement('div');
         el.className = 'lk10-support-popup';
-        el.innerHTML = '<img src="asset/logolk10.png" alt="" style="flex:none;height:48px;max-width:90px;object-fit:contain"><span>Merci de votre présence, n’hésitez pas à me soutenir ! <strong style="color:#ffde00">LK10</strong></span><b>10s</b>';
+        el.innerHTML = '<img src="asset/logolk10.png" alt="" style="flex:none;height:48px;max-width:90px;object-fit:contain"><span>Merci de votre présence, n’hésitez pas à me soutenir ! <strong style="color:#ffde00">LK10</strong></span><b>10s</b><button type="button" aria-label="Fermer">×</button>';
+        el.querySelector('button').onclick = () => { frame.dataset.lk10Closed = frame.src; el.remove(); };
         box.appendChild(el);
         let reste = 10;
         const minuteur = setInterval(() => {
