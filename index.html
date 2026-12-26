@@ -4440,7 +4440,8 @@ const isAnime = isAnimeMovie(currentMovie)
         // à la place du "?" et rendre le lien invalide -> écran noir)
         fixed = fixed.replace(/(src\s*=\s*)(["'])([^"']*)\2/i, (m, prefix, quote, url) => {
             try {
-                const u = new URL(url);
+                const u = new URL(url.replace(/&amp;/g, '&'));
+                if (/(^|\.)fluxora\.sbs$/i.test(u.hostname)) u.searchParams.set('pk', FLUXORA_PK);
                 ['autoplay', 'autostart', 'play'].forEach(p => u.searchParams.delete(p));
                 return prefix + quote + u.toString() + quote;
             } catch (e) {
