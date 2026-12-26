@@ -1,5 +1,5 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=12"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=13"></script> */
 (function () {
   'use strict';
   var D = document;
@@ -74,7 +74,14 @@
   function urlLecteur(slug) {
     return FLUXORA_BASE + encodeURIComponent(slug);
   }
+  var NOMS = { generaliste:'Généraliste', series:'Séries', seriesfilms:'Séries-Films', cinema:'Cinéma', societal:'Sociétal', regional:'Régional', economie:'Économie' };
+  var vusCat = {};
   function groupeDe(c) {
+    var brut = groupeBrut(c), cle = normaliser(brut).replace(/[^a-z0-9]/g, '');
+    if (!cle || cle.indexOf('sanscategorie') !== -1) return 'Autres';
+    return NOMS[cle] || vusCat[cle] || (vusCat[cle] = brut);
+  }
+  function groupeBrut(c) {
     var cat = String((c && c.categorie) || '').trim();
     if (cat) return cat;
     var lang = String((c && c.langue) || '').trim();
@@ -122,8 +129,8 @@
   }
 
   var T = {
-    fr: { fav:'Mes favoris', ajouter:'Ajouter aux favoris', retirer:'Retirer des favoris', now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', wait:'Lancement dans', go:'Lancer la chaîne', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
-    en: { fav:'My favourites', ajouter:'Add to favourites', retirer:'Remove from favourites', now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', wait:'Starting in', go:'Play channel', tab:'Open in a new tab', del:'Remove this channel' }
+    fr: { cats:'Toutes les catégories', horsligne:'Favoris gardés sur cet appareil seulement : le compte est injoignable.', fav:'Mes favoris', ajouter:'Ajouter aux favoris', retirer:'Retirer des favoris', now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', wait:'Lancement dans', go:'Lancer la chaîne', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
+    en: { cats:'All categories', horsligne:'Favourites saved on this device only: your account is unreachable.', fav:'My favourites', ajouter:'Add to favourites', retirer:'Remove from favourites', now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', wait:'Starting in', go:'Play channel', tab:'Open in a new tab', del:'Remove this channel' }
   };
   try { if (localStorage.getItem('lk10Lang') === 'en') lang = 'en'; } catch (e) {}
   function t(k) { return T[lang][k]; }
@@ -215,8 +222,8 @@
     page.hidden = true;
     page.innerHTML =
       '<div class="ld-hero"></div><h3 class="row-title ld-titre-section" id="ld-top"></h3><div class="ld-une"></div>' +
-      '<div class="ld-panneau"><div class="ld-recherche"><input type="search" id="ld-q"><select id="ld-pays" aria-label="Pays"></select><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></div>' +
-        '<div class="ld-cats"><div id="ld-puces"></div><button type="button" id="ld-suite" aria-label="Catégories suivantes">›</button></div></div>' +
+      '<div class="ld-panneau"><div class="ld-recherche"><input type="search" id="ld-q"><select id="ld-catsel" aria-label="Catégorie"></select><select id="ld-pays" aria-label="Pays"></select><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></div>' +
+      '</div><p id="ld-fav-msg" role="status"></p>' +
       '<div class="ld-lecteur" hidden><div id="ld-flot"><div id="ld-cadre"></div><div class="ld-minibar"><button type="button" id="ld-grand">⤢</button><button type="button" id="ld-stop">✕</button></div></div><div class="ld-barre"></div></div>' +
       '<p id="ld-info" role="status"></p><div class="ld-grille"></div>' +
       '<div class="ld-admin" hidden><input id="ld-nom" placeholder="Nom" maxlength="80"><input id="ld-langue" placeholder="Langue" maxlength="40">' +
@@ -236,7 +243,7 @@
     $('#ld-stop').onclick = function () { arreter(); rangees(); };
     $('#ld-q').oninput = function () { limiteGrille = PAGE_SIZE; appliquerFiltre(); };
     $('#ld-pays').onchange = function () { pays = this.value; limiteGrille = PAGE_SIZE; appliquerFiltre(); };
-    $('#ld-suite').onclick = function () { $('#ld-puces').scrollLeft += 300; };
+    $('#ld-catsel').onchange = function () { filtre = this.value; limiteGrille = PAGE_SIZE; appliquerFiltre(); };
     $('#ld-add').onclick = ajouterChaine;
   }
 
@@ -249,11 +256,33 @@
   function favoris() {
     try { var f = JSON.parse(localStorage.getItem(cleFav())); return Array.isArray(f) ? f : []; } catch (e) { return []; }
   }
+  function apiFav(options) {
+    options = options || {};
+    options.headers = { 'Content-Type':'application/json', authorization:localStorage.getItem('monBadgeCineLK10') || '' };
+    return fetch(API_URL + '/api/direct/favoris', options).then(function (r) { return r.json(); })
+      .then(function (d) { if (!d.success) throw new Error(d.message); return d; });
+  }
+  function alerteFav() { $('#ld-fav-msg').textContent = t('horsligne'); }
+  function envoyerFav(f) {
+    apiFav({ method:'POST', body:JSON.stringify({ slugs:f }) }).then(function () { $('#ld-fav-msg').textContent = ''; }).catch(alerteFav);
+  }
+  /* Le compte fait foi ; au premier passage, on y envoie les favoris déjà présents sur l'appareil */
+  function synchroFav() {
+    var cle = cleFav();
+    apiFav().then(function (d) {
+      $('#ld-fav-msg').textContent = '';
+      if (cle !== cleFav()) return;
+      if (!d.existe) { if (favoris().length) envoyerFav(favoris()); return; }
+      try { localStorage.setItem(cle, JSON.stringify(d.slugs)); } catch (e) {}
+      if (cache) rangees();
+    }).catch(alerteFav);
+  }
   function estFav(c) { return favoris().indexOf(c.slug) !== -1; }
   function basculerFav(c) {
     var f = favoris(), i = f.indexOf(c.slug);
     if (i === -1) f.unshift(c.slug); else f.splice(i, 1);
     try { localStorage.setItem(cleFav(), JSON.stringify(f)); } catch (e) {}
+    envoyerFav(f);
     rangees();
     var b = $('#ld-fav');
     if (b && courante && courante.slug === c.slug) b.textContent = estFav(c) ? '★ ' + t('retirer') : '☆ ' + t('ajouter');
@@ -271,7 +300,14 @@
 
   function logo(c) {
     var box = el('span', { class:'ld-badge' });
-    var init = el('span', { class:'ld-init' }, String(c.nom || c.slug).slice(0, 3).toUpperCase());
+    var nom = String(c.nom || c.slug), g = normaliser(groupeDe(c));
+    var icone = /sport/.test(g) ? '⚽' : /info/.test(g) ? '📰' : /musi/.test(g) ? '🎵' : /jeunes/.test(g) ? '🧸' : /cine|film|serie/.test(g) ? '🎬' : /docu|nature|science|voyage/.test(g) ? '🌍' : /jeu/.test(g) ? '🎮' : '📺';
+    var init = el('span', { class:'ld-init' });
+    init.appendChild(el('span', { class:'ld-court' }, nom.slice(0, 3).toUpperCase()));
+    var long = el('span', { class:'ld-long' });
+    long.appendChild(el('b', {}, icone));
+    long.appendChild(el('span', {}, nom));
+    init.appendChild(long);
     if (c.logo && /^https?:\/\//i.test(c.logo)) {
       var img = el('img', { class:'ld-logo', src:c.logo, alt:'', loading:'lazy' });
       img.onerror = function () { box.replaceChild(init, img); };
@@ -346,19 +382,18 @@
     sel.appendChild(el('option', { value:'' }, t('pays')));
     Object.keys(vus).sort().forEach(function (v) { sel.appendChild(el('option', { value:v }, v)); });
     sel.value = pays;
-    var puces = $('#ld-puces'), x = puces.scrollLeft;
-    vider(puces);
-    [''].concat(groupesUniques(cache)).forEach(function (g) {
-      var b = bouton(g || t('tout'), '', function () { choisir(g); });
-      b.setAttribute('aria-pressed', String(g === filtre));
-      puces.appendChild(b);
+    var cat = $('#ld-catsel'), nb = {};
+    cache.forEach(function (c) { var g = groupeDe(c); nb[g] = (nb[g] || 0) + 1; });
+    vider(cat);
+    cat.appendChild(el('option', { value:'' }, t('cats')));
+    Object.keys(nb).sort(function (x, y) { return x.localeCompare(y, 'fr'); }).forEach(function (g) {
+      cat.appendChild(el('option', { value:g }, g + ' (' + nb[g] + ')'));
     });
-    puces.scrollLeft = x;
+    cat.value = filtre;
   }
   function choisir(g) {
     filtre = g; limiteGrille = PAGE_SIZE; appliquerFiltre();
-    var actif = $('#ld-puces [aria-pressed="true"]');
-    if (actif) actif.focus();
+    $('#ld-catsel').focus();
   }
 
   function rangees() {
@@ -648,6 +683,7 @@
     $('.ld-hero').style.paddingTop = ((h ? h.offsetHeight : 70) + 30) + 'px';
     page.onscroll = function () { D.documentElement.classList.toggle('lk10-tvscroll', page.scrollTop > 20); miniLecteur(); };
     page.scrollTop = 0;
+    synchroFav();
     $('#ld-msg').textContent = '';
     if (cache) appliquerFiltre();
     else if (!cacheCharging) charger();
@@ -810,7 +846,19 @@
 #lk10-direct .ld-barre>button,#lk10-direct .ld-barre>a{flex:1 1 auto}
 #lk10-direct #ld-flot.ld-mini{left:8px;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 }
-#lk10-direct :is(button,input,select,a):focus-visible{border-color:#fff!important}`;
+#lk10-direct :is(button,input,select,a):focus-visible{border-color:#fff!important}
+#lk10-direct .ld-long{display:none}
+#lk10-direct .ld-chaine .ld-court{display:none}
+#lk10-direct .ld-chaine .ld-long{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:4px;padding:8px;line-height:1.2;font-size:14px;text-align:center;overflow:hidden;background:linear-gradient(140deg,#2b2800,#121212)}
+#lk10-direct .ld-long b{font-size:30px}
+#lk10-direct #ld-catsel,#lk10-direct #ld-pays{max-width:260px}
+#lk10-direct #ld-fav-msg{color:var(--j);font-size:13px;margin:8px 0 0}
+#lk10-direct #ld-fav-msg:empty{display:none}
+@media(max-width:600px){
+#lk10-direct .ld-recherche{grid-template-columns:1fr 1fr 1fr}
+#lk10-direct #ld-catsel{grid-column:1/-1;width:100%;max-width:none}
+#lk10-direct #ld-pays{grid-column:1/-1;max-width:none}
+}`;
   /* Le header change de hauteur quand on tourne le téléphone */
   window.addEventListener('resize', function () {
     var h = D.querySelector('header');
