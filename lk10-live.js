@@ -155,7 +155,7 @@
         '<div class="l10l-tx"><b>' + esc(x.username) + '</b>' + badge(x.kind) + '<div class="l10l-ti">' + esc(x.title) + '</div><div class="l10l-su">' + esc(ep) + 'depuis ' + dur(x.mins) + '</div></div></div>';
     }).join('') : '<div class="l10l-empty">' + (all.length ? 'Personne ne regarde ce type de titre.' : 'Personne ne regarde en ce moment.') + '</div>';
     /* --- plus cliqués --- */
-    var t = pick(D.topClicks, S.top).slice(0, 30), mx = Math.max.apply(null, t.map(function (x) { return x.count; }).concat([1]));
+    var t = pick(D.topClicks, S.top), mx = Math.max.apply(null, t.map(function (x) { return x.count; }).concat([1]));
     var sumClicks = D.topClicks.reduce(function (s, x) { return s + (x.clicks != null ? x.clicks : x.count); }, 0);
     $('l10l-top-n').textContent = D.topClicks.length ? '· ' + D.topClicks.length + ' titre' + (D.topClicks.length > 1 ? 's' : '') + ' · ' + sumClicks + ' clic' + (sumClicks > 1 ? 's' : '') : '';
     tl.innerHTML = t.length ? t.map(function (x, i) {
