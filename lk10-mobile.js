@@ -33,7 +33,7 @@
       var list = moviesDB.filter(function (m) {
         return m.type === (type === 'film' ? 'film' : 'serie') && (type !== 'anime' || /anime/i.test(m.genre || ''));
       });
-      if (list.length) openP(list[Math.floor(Math.random() * list.length)].id);
+      if (list.length) { window.lkmPool = list; startRandomPicker(); }
     }, 'main'];
     openSheet('Genres', [random].concat(GENRES_LIST.map(function (g) { return [g, function () { category(k, g); }]; })), 'genres');
   });
@@ -241,4 +241,12 @@
       label(); sel.parentNode.insertBefore(b, sel);
     });
   }).observe(D.body, { childList: true, subtree: true });
+
+  /* iPhone, site ouvert en « app » : une pub recharge la page. On explique comment l'ouvrir dans Safari. */
+  if (window.navigator.standalone && !localStorage.getItem('lkm_pwa')) {
+    var note = make('div', 'lkm-pwa');
+    note.innerHTML = '<p><b>Pubs sur iPhone</b><br>Pour ne pas perdre ton film : supprime cette icône, ouvre le site dans Safari, « Sur l’écran d’accueil », puis désactive « Ouvrir comme app web ».</p>';
+    btn(note, 'J’ai compris', function () { localStorage.setItem('lkm_pwa', '1'); note.remove(); });
+    D.body.appendChild(note);
+  }
 })();
