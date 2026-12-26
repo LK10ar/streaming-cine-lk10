@@ -1,5 +1,5 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=5"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=6"></script> */
 (function () {
   'use strict';
   var D = document;
@@ -153,7 +153,8 @@
     '.ld-pager{justify-content:center;margin-top:8px}' +
     '#ld-msg{font-size:.92rem;color:#ccc}' +
     '@media(max-width:800px){.ld-une{grid-template-columns:1fr}.ld-num{font-size:2.6rem}#lk10-direct .ld-chaine{flex-basis:175px}.ld-rail.ld-rail-grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}' +
-    '#lk10-direct-nav{display:none}#lk10-direct-nav.on{display:block}'
+    '#lk10-direct-nav{display:none}#lk10-direct-nav.on{display:flex}' +
+    '@media(max-width:992px){#lk10-direct-nav.on{display:block}}'
   );
 
   function setBusy(busy) {
@@ -311,8 +312,12 @@
           }
           if (cache) appliquerFiltre(true);
           else chargerServeur(1, true);
-          var actif = pucesWrap.querySelector('button[data-filtre="' + g.replace(/"/g, '\\"') + '"]');
-          if (actif) actif.focus();
+          for (var j = 0; j < pucesWrap.children.length; j++) {
+            if (pucesWrap.children[j].getAttribute('data-filtre') === g) {
+              pucesWrap.children[j].focus();
+              break;
+            }
+          }
         };
         pucesWrap.appendChild(b);
       });
@@ -783,7 +788,8 @@
     var ul = D.querySelector('#main-nav .nav-links');
     if (!ul) return;
     var li = el('li', { class: 'nav-item', id: 'lk10-direct-nav' });
-    var a = el('a', { class: 'nav-link', href: '#' }, 'TV en direct');
+    var a = el('a', { class: 'nav-link', href: '#' });
+    a.innerHTML = '<i class="fas fa-satellite-dish"></i> TV EN DIRECT';
     a.onclick = function (e) { e.preventDefault(); ouvrir(); };
     li.appendChild(a);
     ul.appendChild(li);
