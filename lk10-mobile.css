@@ -141,3 +141,24 @@ html:not(.lk10-tv){
 #lkm-veil{position:fixed;inset:0;z-index:30000;background:#0f0f0f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font:700 16px system-ui,sans-serif}
 #lkm-veil button{background:none;border:1px solid #555;color:#ccc;border-radius:999px;padding:12px 24px}
 /* le voile passe sous l'écran de connexion si la session a expiré (il se retire au bout de 8 s) */
+/* panneaux qui montent du bas, logos TV */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  #lkm-sheet.open{padding:0;display:flex;align-items:flex-end;background:rgba(0,0,0,.65)}
+  #lkm-sheet.open>div{width:100%;max-width:none!important;margin:0;max-height:78%;overflow-y:auto;background:#1a1a1d;border-radius:20px 20px 0 0;padding:0 12px calc(20px + env(safe-area-inset-bottom,0px));scrollbar-width:none;animation:lkm-up .22s ease-out}
+  #lkm-sheet header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:#1a1a1d!important;border:0!important;height:auto;padding:14px 4px 10px;z-index:1}
+  #lkm-sheet h3{margin:0;color:#fff;font-size:18px}
+  #lkm-sheet header .x{width:36px;height:36px;min-height:0;border-radius:50%;background:#2c2c30;text-align:center;padding:0}
+  #lkm-sheet section{display:grid;gap:6px;padding:0;margin:0}
+  #lkm-sheet section button{display:flex;align-items:center;gap:14px;min-height:50px;margin:0;background:#242428;border-radius:12px}
+  #lkm-sheet section i{width:22px;text-align:center;color:var(--primary,#ffde00)}
+  #lkm-sheet.genres section{grid-template-columns:1fr 1fr}
+  #lkm-sheet section .main{grid-column:1/-1;justify-content:center;background:var(--primary,#ffde00);color:#000}
+  #lkm-sheet section .main i{color:#000}
+  #lk10-direct .ld-reste,#lk10-direct #ld-catsel{display:none!important}
+  #lk10-direct .lkm-select{flex:1 0 100%;width:100%;min-height:46px;background:#242428;color:var(--primary,#ffde00);border:1px solid #333;border-radius:12px;font-weight:700;font-size:14px}
+  #lk10-direct .ld-chaine img.ld-logo{inset:0!important;width:100%!important;height:100%!important;padding:4px!important;box-sizing:border-box}
+  #pf-menu{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:none!important;border-radius:20px 20px 0 0!important;position:fixed!important;max-height:78%;overflow-y:auto;z-index:100000}
+}}
+@keyframes lkm-up{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
+#lkm-antipub button{width:100%;margin-top:14px;min-height:48px;background:transparent;border:1px solid var(--primary,#ffde00);border-radius:12px;color:var(--primary,#ffde00);font-weight:700}
