@@ -428,9 +428,21 @@
         b.setAttribute('aria-label', g + (sens < 0 ? ' : précédent' : ' : suivant'));
         tete.appendChild(b);
       });
-      items.slice(0, filtre ? limiteGrille : PAGE_SIZE).forEach(function (c) {
+      items.slice(0, filtre ? limiteGrille : (window.matchMedia('(max-width:768px)').matches ? 3 : PAGE_SIZE)).forEach(function (c) {
         rail.appendChild(carte(c, 'ld-chaine', [g, paysDe(c)].filter(Boolean).join(' · ')));
       });
+      /* mobile : 3 chaînes par catégorie, les autres dans un menu déroulant */
+      if (!filtre && window.matchMedia('(max-width:768px)').matches && items.length > 3) {
+        var menu = el('select', { class:'ld-reste' });
+        menu.appendChild(el('option', { value:'' }, 'Voir les ' + (items.length - 3) + ' autres chaînes'));
+        items.slice(3).forEach(function (c, n) { menu.appendChild(el('option', { value:String(n + 3) }, c.nom || c.name || c.titre)); });
+        menu.onchange = function () {
+          var c = items[menu.value]; menu.value = ''; if (!c) return;
+          carte(c, 'ld-chaine', g).click();
+          window.scrollTo(0, 0); var p = document.getElementById('lk10-direct'); if (p) p.scrollTop = 0;
+        };
+        rail.appendChild(menu);
+      }
       grille.appendChild(tete);
       grille.appendChild(rail);
       if (filtre && items.length > limiteGrille) {
