@@ -1,5 +1,5 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=10"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=11"></script> */
 (function () {
   'use strict';
   var D = document;
@@ -122,8 +122,8 @@
   }
 
   var T = {
-    fr: { now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', wait:'Lancement dans', go:'Lancer la chaîne', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
-    en: { now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', wait:'Starting in', go:'Play channel', tab:'Open in a new tab', del:'Remove this channel' }
+    fr: { fav:'Mes favoris', ajouter:'Ajouter aux favoris', retirer:'Retirer des favoris', now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', wait:'Lancement dans', go:'Lancer la chaîne', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
+    en: { fav:'My favourites', ajouter:'Add to favourites', retirer:'Remove from favourites', now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', wait:'Starting in', go:'Play channel', tab:'Open in a new tab', del:'Remove this channel' }
   };
   try { if (localStorage.getItem('lk10Lang') === 'en') lang = 'en'; } catch (e) {}
   function t(k) { return T[lang][k]; }
@@ -178,6 +178,11 @@
     '.ld-plus{text-align:center}.ld-admin{flex-wrap:wrap;margin-top:30px}' +
     '@media(max-width:1100px){.ld-une{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
     '@media(max-width:700px){.ld-hero{padding:20px;min-height:420px}.ld-carte-verre{display:none}.ld-une{grid-template-columns:repeat(2,minmax(0,1fr))}.ld-recherche{flex-wrap:wrap}'+P+'#ld-q{flex-basis:100%}'+P+'.ld-chaine{flex-basis:190px}}' +
+    P+'.ld-chaine{position:relative}.ld-etoile{position:absolute;top:8px;right:8px;width:34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:#000a;font-size:20px}.ld-etoile.on{color:var(--primary,#ffde00)}' +
+    '.ld-minibar{display:none}' +
+    P+'#ld-flot.ld-mini{position:fixed;right:16px;bottom:16px;width:min(380px,70vw);z-index:20;border:2px solid var(--primary,#ffde00);border-radius:8px;overflow:hidden;background:#000;box-shadow:0 12px 30px #000c}' +
+    P+'#ld-flot.ld-mini .ld-minibar{display:flex;justify-content:flex-end;gap:6px;padding:4px;background:#1b1b1b}' +
+    P+'#ld-flot.ld-mini .ld-minibar button{padding:4px 12px}' +
     '#lk10-direct-nav{display:none}#lk10-direct-nav.on{display:flex}@media(max-width:992px){#lk10-direct-nav.on{display:block}}'
   );
 
@@ -212,7 +217,7 @@
       '<div class="ld-hero"></div><h3 class="row-title ld-titre-section" id="ld-top"></h3><div class="ld-une"></div>' +
       '<div class="ld-panneau"><div class="ld-recherche"><input type="search" id="ld-q"><select id="ld-pays" aria-label="Pays"></select><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></div>' +
         '<div class="ld-cats"><div id="ld-puces"></div><button type="button" id="ld-suite" aria-label="Catégories suivantes">›</button></div></div>' +
-      '<div class="ld-lecteur" hidden><div id="ld-cadre"></div><div class="ld-barre"></div></div>' +
+      '<div class="ld-lecteur" hidden><div id="ld-flot"><div id="ld-cadre"></div><div class="ld-minibar"><button type="button" id="ld-grand">⤢</button><button type="button" id="ld-stop">✕</button></div></div><div class="ld-barre"></div></div>' +
       '<p id="ld-info" role="status"></p><div class="ld-grille"></div>' +
       '<div class="ld-admin" hidden><input id="ld-nom" placeholder="Nom" maxlength="80"><input id="ld-langue" placeholder="Langue" maxlength="40">' +
         '<input id="ld-cat" placeholder="Catégorie" maxlength="40"><input id="ld-slug" placeholder="Slug ou lien Fluxora" maxlength="200">' +
@@ -227,10 +232,41 @@
       };
     });
     $('#ld-x').onclick = function () { fermer(false); };
+    $('#ld-grand').onclick = function () { $('.ld-lecteur').scrollIntoView({ block:'center' }); };
+    $('#ld-stop').onclick = function () { arreter(); rangees(); };
     $('#ld-q').oninput = function () { limiteGrille = PAGE_SIZE; appliquerFiltre(); };
     $('#ld-pays').onchange = function () { pays = this.value; limiteGrille = PAGE_SIZE; appliquerFiltre(); };
     $('#ld-suite').onclick = function () { $('#ld-puces').scrollLeft += 300; };
     $('#ld-add').onclick = ajouterChaine;
+  }
+
+  /* Favoris : un par compte (enregistrés sur cet appareil) */
+  function cleFav() {
+    var nom = '';
+    try { nom = (currentUser && currentUser.username) || ''; } catch (e) {}
+    return 'lk10Fav:' + nom;
+  }
+  function favoris() {
+    try { var f = JSON.parse(localStorage.getItem(cleFav())); return Array.isArray(f) ? f : []; } catch (e) { return []; }
+  }
+  function estFav(c) { return favoris().indexOf(c.slug) !== -1; }
+  function basculerFav(c) {
+    var f = favoris(), i = f.indexOf(c.slug);
+    if (i === -1) f.unshift(c.slug); else f.splice(i, 1);
+    try { localStorage.setItem(cleFav(), JSON.stringify(f)); } catch (e) {}
+    rangees();
+    var b = $('#ld-fav');
+    if (b && courante && courante.slug === c.slug) b.textContent = estFav(c) ? '★ ' + t('retirer') : '☆ ' + t('ajouter');
+  }
+
+  /* Mini-lecteur quand on descend sous le grand lecteur */
+  function miniLecteur() {
+    var zone = $('.ld-lecteur'), flot = $('#ld-flot');
+    if (!zone || !flot) return;
+    var mini = !!courante && zone.getBoundingClientRect().top + zone.offsetHeight / 2 < 70;
+    if (mini === flot.classList.contains('ld-mini')) return;
+    zone.style.minHeight = mini ? zone.offsetHeight + 'px' : '';
+    flot.classList.toggle('ld-mini', mini);
   }
 
   function logo(c) {
@@ -254,6 +290,11 @@
     if (classe === 'ld-chaine') b.setAttribute('aria-pressed', String(!!(courante && courante.slug === c.slug)));
     b.appendChild(logo(c));
     b.appendChild(textes(c, sous));
+    if (classe === 'ld-chaine') {
+      var etoile = el('span', { class:'ld-etoile' + (estFav(c) ? ' on' : ''), title:t(estFav(c) ? 'retirer' : 'ajouter') }, estFav(c) ? '★' : '☆');
+      etoile.onclick = function (e) { e.stopPropagation(); basculerFav(c); };
+      b.appendChild(etoile);
+    }
     b.onclick = function () { lire(c); };
     return b;
   }
@@ -328,6 +369,18 @@
     });
     var grille = $('.ld-grille');
     vider(grille);
+    if (!filtre && !pays && !q) {
+      var mes = favoris().map(function (slug) { return cache.filter(function (c) { return c.slug === slug; })[0]; }).filter(Boolean);
+      if (mes.length) {
+        var titreFav = el('div', { class:'ld-tete' });
+        titreFav.appendChild(el('h3', { class:'row-title' }, '★ ' + t('fav')));
+        titreFav.appendChild(el('span', {}, mes.length + ' ' + t('ch')));
+        var railFav = el('div', { class:'ld-rail' });
+        mes.forEach(function (c) { railFav.appendChild(carte(c, 'ld-chaine', [groupeDe(c), paysDe(c)].filter(Boolean).join(' · '))); });
+        grille.appendChild(titreFav);
+        grille.appendChild(railFav);
+      }
+    }
     groupesUniques(liste).forEach(function (g) {
       var items = liste.filter(function (c) { return groupeDe(c) === g; });
       var tete = el('div', { class:'ld-tete' });
@@ -525,6 +578,7 @@
   }
 
   function lire(c) {
+    var etaitMini = $('#ld-flot').classList.contains('ld-mini'), pos = page.scrollTop;
     arreter();
     courante = c;
     var zone = $('.ld-lecteur'), cadre = $('#ld-cadre'), barre = $('.ld-barre');
@@ -532,6 +586,9 @@
     vider(barre);
     barre.appendChild(logo(c));
     barre.appendChild(textes(c, sousTitre(c)));
+    var fav = bouton(estFav(c) ? '★ ' + t('retirer') : '☆ ' + t('ajouter'), '', function () { basculerFav(c); });
+    fav.id = 'ld-fav';
+    barre.appendChild(fav);
     var ext = el('a', { href:urlLecteur(c.slug), target:'_blank', rel:'noopener' }, t('tab'));
     if (vip() || admin()) barre.appendChild(ext);
     if (admin()) barre.appendChild(bouton(t('del'), '', retirerChaine));
@@ -544,7 +601,8 @@
       b.setAttribute('aria-pressed', String(b.getAttribute('data-slug') === c.slug));
     });
     fermeture.focus({ preventScroll:true });
-    safeScrollIntoView(zone);
+    if (etaitMini) { page.scrollTop = pos; miniLecteur(); }
+    else safeScrollIntoView(zone);
   }
 
   function arreter() {
@@ -553,6 +611,8 @@
     clearInterval(minuteriePub);
     if (!page) return;
     vider($('#ld-cadre'));
+    $('#ld-flot').classList.remove('ld-mini');
+    $('.ld-lecteur').style.minHeight = '';
     $('.ld-lecteur').hidden = true;
   }
 
@@ -586,7 +646,7 @@
     var h = D.querySelector('header');
     page.style.paddingTop = '0px';
     $('.ld-hero').style.paddingTop = ((h ? h.offsetHeight : 70) + 30) + 'px';
-    page.onscroll = function () { D.documentElement.classList.toggle('lk10-tvscroll', page.scrollTop > 20); };
+    page.onscroll = function () { D.documentElement.classList.toggle('lk10-tvscroll', page.scrollTop > 20); miniLecteur(); };
     page.scrollTop = 0;
     $('#ld-msg').textContent = '';
     if (cache) appliquerFiltre();
@@ -647,7 +707,7 @@
     }
 
     /* Gauche/droite dans la rangée, haut/bas d'une zone à l'autre */
-    var zoneEls = page.querySelectorAll('.ld-hero,.ld-une,.ld-recherche,.ld-cats,.ld-barre,.ld-tete,.ld-rail,.ld-plus,.ld-admin');
+    var zoneEls = page.querySelectorAll('.ld-minibar,.ld-hero,.ld-une,.ld-recherche,.ld-cats,.ld-barre,.ld-tete,.ld-rail,.ld-plus,.ld-admin');
     var zones = [];
     for (var zi = 0; zi < zoneEls.length; zi++) {
       var bruts = zoneEls[zi].querySelectorAll('input,button,a,select');
