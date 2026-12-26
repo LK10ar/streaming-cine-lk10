@@ -6846,7 +6846,7 @@ function buildNetflixHome() {
 
         const el = document.createElement('div');
         el.className = 'lk10-support-popup';
-        el.innerHTML = '<span>Merci du soutien · Source Fluxora</span><button type="button" aria-label="Fermer">×</button>';
+        el.innerHTML = '<span>Merci de votre présence, n’hésitez pas à me soutenir !</span><button type="button" aria-label="Fermer">×</button>';
         el.querySelector('button').onclick = () => { frame.dataset.lk10Closed = frame.src; el.remove(); };
         box.appendChild(el);
         setTimeout(() => { frame.dataset.lk10Closed = frame.src; el.remove(); }, 5000);
