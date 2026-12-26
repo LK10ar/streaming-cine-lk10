@@ -130,8 +130,6 @@
     .lk10-player-shell { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
     .lk10-support-popup { position: absolute; top: 10px; left: 10px; z-index: 5; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 6px; padding: 2px 2px 2px 12px; border-radius: 999px; background: rgba(0,0,0,.82); border: 1px solid rgba(255,222,0,.5); color: #fff; font-size: 12px; font-weight: 700; }
     .lk10-support-popup { top: auto; left: 6px; bottom: 19px; width: 380px; max-width: calc(100% - 12px); height: 112px; box-sizing: border-box; justify-content: space-between; border-radius: 12px; background: #0b0b12; pointer-events: none; }
-    .lk10-support-popup button { pointer-events: auto; }
-    .lk10-support-popup button { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
     .play-btn-fake { font-size: 90px; color: var(--primary); opacity: 0.9; cursor: pointer; transition: 0.2s; } 
     .play-btn-fake:hover { transform: scale(1.1); }
     
@@ -4299,7 +4297,7 @@ function showCatalogue() {
     }
 
     function toggleDesc() { const descEl = document.getElementById('dp-desc'); const btn = document.getElementById('btn-read-more'); descEl.classList.toggle('clamped'); btn.innerText = descEl.classList.contains('clamped') ? "Lire la suite" : "Réduire"; }
-    function changeLanguage() { currentLanguage = document.getElementById('language-select').value; updatePlayerInterface(); }
+    function changeLanguage() { window.lk10ForcePopup = true; currentLanguage = document.getElementById('language-select').value; updatePlayerInterface(); }
     function changeServer(s) { currentServer = s; updatePlayerInterface(); }
 
 function updatePlayerInterface() {
@@ -6840,18 +6838,18 @@ function buildNetflixHome() {
     function sync() {
         const frame = box.querySelector('iframe');
         const popup = box.querySelector('.lk10-support-popup');
+        if (frame && window.lk10ForcePopup) { window.lk10ForcePopup = false; frame.dataset.lk10Started = frame.src; }
         const show = !!frame && /fluxora\.sbs/i.test(frame.src) && frame.dataset.lk10Started === frame.src && frame.dataset.lk10Closed !== frame.src;
         if (!show) { popup?.remove(); return; }
         if (popup) return; // déjà là : évite une boucle avec l'observer
 
         const el = document.createElement('div');
         el.className = 'lk10-support-popup';
-        el.innerHTML = '<img src="asset/logolk10.png" alt="" style="flex:none;height:48px;max-width:90px;object-fit:contain"><span>Merci de votre présence, n’hésitez pas à me soutenir ! <strong style="color:#ffde00">LK10</strong></span><b>10s</b><button type="button" aria-label="Fermer">×</button>';
-        el.querySelector('button').onclick = () => { frame.dataset.lk10Closed = frame.src; el.remove(); };
+        el.innerHTML = '<img src="asset/logolk10.png" alt="" style="flex:none;height:48px;max-width:90px;object-fit:contain"><span>Merci de votre présence, n’hésitez pas à me soutenir ! <strong style="color:#ffde00">LK10</strong></span><b>10s</b>';
         box.appendChild(el);
         let reste = 10;
         const minuteur = setInterval(() => {
-            if (!el.isConnected) return clearInterval(minuteur); // fermé avec × ou source changée
+            if (!el.isConnected) return clearInterval(minuteur); // source changée
             el.querySelector('b').textContent = --reste + 's';
             if (reste <= 0) { clearInterval(minuteur); frame.dataset.lk10Closed = frame.src; el.remove(); }
         }, 1000);
