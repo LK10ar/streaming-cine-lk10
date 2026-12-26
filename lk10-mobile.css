@@ -181,3 +181,5 @@ html:not(.lk10-tv){
 }}
 #lkm-pwa{position:fixed;left:12px;right:12px;bottom:80px;z-index:1150;background:#1a1a1d;border:1px solid var(--primary,#ffde00);border-radius:14px;padding:14px;color:#fff;font-size:13px;line-height:1.45}
 #lkm-pwa button{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:10px;background:var(--primary,#ffde00);color:#000;font-weight:800}
+/* tirage aléatoire : les titres longs tiennent sur téléphone */
+@media (max-width:768px){#random-overlay .random-title-display{font-size:22px;line-height:1.25;overflow-wrap:anywhere}#random-overlay .random-title-display.found{font-size:28px;transform:none}}
