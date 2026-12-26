@@ -93,7 +93,7 @@ html:not(.lk10-tv){
 
   .hero-carousel div:has(>.btn-play-hero){flex-direction:column!important;width:100%;gap:8px!important}
   .hero-carousel .btn-play-hero,.hero-carousel .btn-info-hero{width:100%!important;min-height:44px;justify-content:center;border-radius:999px!important;border:0!important}
-  .hero-carousel .btn-play-hero{background:#fff!important;color:#000!important}
+  .hero-carousel .btn-play-hero,#lkm-tabs #lkm-feature button.go{background:#e50914!important;color:#fff!important}
   .hero-carousel .btn-info-hero{background:rgba(120,120,120,.55)!important;color:#fff!important}
   .hero-carousel .hero-controls{display:none!important}
 }}
@@ -162,3 +162,20 @@ html:not(.lk10-tv){
 }}
 @keyframes lkm-up{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
 #lkm-antipub button{width:100%;margin-top:14px;min-height:48px;background:transparent;border:1px solid var(--primary,#ffde00);border-radius:12px;color:var(--primary,#ffde00);font-weight:700}
+/* grande affiche et guides anti-pub sur téléphone */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  .hero-carousel{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:2/3;margin-top:8px!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:16px!important;box-shadow:0 14px 34px rgba(0,0,0,.6)}
+  .hero-carousel .hero-slide-media{background-position:center top!important;background-size:cover!important;object-position:center top}
+  .hero-carousel .hero-gradient-overlay{background:linear-gradient(180deg,transparent 35%,rgba(0,0,0,.6) 60%,rgba(0,0,0,.95) 100%)!important}
+  .hero-carousel .hero-content{left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;box-sizing:border-box;padding:0 16px 16px;text-align:center}
+  .hero-carousel .hero-meta-row{justify-content:center}
+  .hero-carousel .hero-title{font-size:30px!important;margin:0 0 6px!important;letter-spacing:0!important}
+  .hero-carousel .hero-desc{font-size:13px!important;line-height:1.4!important;margin:0 0 12px!important;-webkit-line-clamp:2!important}
+
+  #lka .b{max-height:80vh;padding:16px}
+  #lka .b.big{height:80vh}
+  #lka .grid{grid-template-columns:1fr 1fr!important;gap:10px}
+  #lka .card{aspect-ratio:auto!important;height:104px;gap:8px;padding:8px;font-size:13px}
+  #lka .card i{font-size:32px}
+}}
