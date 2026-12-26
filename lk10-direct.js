@@ -628,6 +628,7 @@
     var etaitMini = $('#ld-flot').classList.contains('ld-mini'), pos = page.scrollTop;
     arreter();
     courante = c;
+    if (window.lk10TvPlay) window.lk10TvPlay(c);
     var zone = $('.ld-lecteur'), cadre = $('#ld-cadre'), barre = $('.ld-barre');
     zone.hidden = false;
     vider(barre);
