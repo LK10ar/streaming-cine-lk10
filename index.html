@@ -127,6 +127,9 @@
     .edit-btn-player:hover { background: white; color: #3498db; }
     .video-box { width: 100%; aspect-ratio: 16 / 9; background: black; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
     .video-box iframe { width: 100% !important; height: 100% !important; border: none; }
+    .lk10-player-shell { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+    .lk10-support-popup { position: absolute; top: 10px; left: 10px; z-index: 5; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 6px; padding: 2px 2px 2px 12px; border-radius: 999px; background: rgba(0,0,0,.82); border: 1px solid rgba(255,222,0,.5); color: #fff; font-size: 12px; font-weight: 700; }
+    .lk10-support-popup button { flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 18px; cursor: pointer; }
     .play-btn-fake { font-size: 90px; color: var(--primary); opacity: 0.9; cursor: pointer; transition: 0.2s; } 
     .play-btn-fake:hover { transform: scale(1.1); }
     
@@ -4536,6 +4539,7 @@ const isAnime = isAnimeMovie(currentMovie)
         // Vidzy reste dans le cadre du site. Passe VIDZY_EXTERNAL à true pour afficher le panneau « ouvrir dans un onglet » à la place.
         if (VIDZY_EXTERNAL && m && isVidzyUrl(m[1])) { renderExternalPlayer(box, m[1], 'VIDZY'); return; }
         box.innerHTML = c;
+        window.lk10SyncSupport?.();
     }
     window.renderPlayer = renderPlayer;
 
@@ -6825,5 +6829,30 @@ function buildNetflixHome() {
     <script src="lk10-vip-link.js"></script>
     <script src="lk10-settings.js"></script>
 
+<script id="lk10-support-js">
+(() => {
+    const box = document.getElementById('video-container');
+    if (!box) return;
+    box.classList.add('lk10-player-shell'); // conteneur existant : l'iframe n'est pas déplacée, donc pas rechargée
+
+    function sync() {
+        const frame = box.querySelector('iframe');
+        const popup = box.querySelector('.lk10-support-popup');
+        const show = !!frame && /fluxora\.sbs/i.test(frame.src) && frame.dataset.lk10Closed !== frame.src;
+        if (!show) { popup?.remove(); return; }
+        if (popup) return; // déjà là : évite une boucle avec l'observer
+
+        const el = document.createElement('div');
+        el.className = 'lk10-support-popup';
+        el.innerHTML = '<span>Merci du soutien · Source Fluxora</span><button type="button" aria-label="Fermer">×</button>';
+        el.querySelector('button').onclick = () => { frame.dataset.lk10Closed = frame.src; el.remove(); };
+        box.appendChild(el);
+    }
+
+    window.lk10SyncSupport = sync;
+    new MutationObserver(sync).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    sync();
+})();
+</script>
 </body>
 </html>
