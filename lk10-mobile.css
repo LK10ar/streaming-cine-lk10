@@ -1,13 +1,11 @@
 /* Ciné LK10 — version mobile selon la maquette (≤768px, hors mode télé) */
-#lkm-bar,#lkm-tabs,#lkm-sheet{display:none}
+#lkm-bar,#lkm-tabs,#lkm-sheet,#lkm-page,#lkm-loupe,#lkm-browse{display:none}
 @media (max-width:768px){
 html:not(.lk10-tv){
   body{background:#0f0f0f;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
   header{background:#0f0f0f!important;border:0!important;border-image:none!important}
-  .burger-menu,#main-nav,.random-btn-header,#user-profile-nav,#lk10-tv-btn{display:none!important}
-  header:not(.lkm-search) .search-box{display:none!important}
-  header.lkm-search .search-box{display:flex;flex:1}
-  header.lkm-search .logo{display:none}
+  .burger-menu,#main-nav,.random-btn-header,#lk10-tv-btn{display:none!important}
+  header .search-box{display:none!important}
 
   #lkm-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1100;background:#0f0f0f;border-top:1px solid #222;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}
   #lkm-bar button{flex:1;min-height:48px;background:none;border:0;color:#aaa;font:700 11px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:5px}
@@ -32,9 +30,6 @@ html:not(.lk10-tv){
   #lkm-sheet>div{max-width:300px;max-height:100%;overflow-y:auto;background:#222;border-radius:16px;padding:10px}
   #lkm-sheet button{display:block;width:100%;min-height:48px;text-align:left;padding:0 14px;background:none;border:0;border-radius:10px;color:#fff;font-weight:700;font-size:14px}
   #lkm-sheet .main{background:var(--primary,#ffde00);color:#000;text-align:center}
-  #lkm-sheet.profil>div{max-width:none}
-  #lkm-sheet.profil button{background:#1b1b1e;margin-bottom:8px}
-
   #lk10-deco-root .dcn-fix,#lk10-deco-root .dcn-btrain,#lk10-deco-root .dc-treebtn{bottom:64px}
 }}
 /* mini-lecteur TV et messages au-dessus de la barre du bas */
@@ -43,4 +38,82 @@ html:not(.lk10-tv){
   #lk10-direct{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))!important}
   #lk10-direct #ld-flot.ld-mini{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
   #lk10-status,#lk10-nav-toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+}}
+/* pages Recherche / Profil / Aide, barre des onglets, TV en direct */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  #lkm-tabs{scrollbar-width:none!important}
+  #lkm-tabs::-webkit-scrollbar{display:none!important}
+  #vip-diamond{bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}
+
+  #lkm-page.open{display:block;position:fixed;top:0;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:1060;overflow-y:auto;background:#0f0f0f;color:#fff;padding:18px 15px}
+  #lkm-page h1{font-size:20px;margin:0 0 18px}
+  #lkm-page input{width:100%;box-sizing:border-box;height:46px;margin:0 0 14px;padding:0 14px;background:#1b1b1e;border:1px solid #333;border-radius:10px;color:#fff;font-size:16px}
+  .lkm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .lkm-grid button{background:none;border:0;padding:0;color:#ddd;font-size:12px;text-align:left}
+  .lkm-grid img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#1b1b1e;margin-bottom:5px}
+  .lkm-tiles{display:flex;justify-content:center;gap:16px;margin:8px 0 28px}
+  .lkm-tiles button{background:none;border:0;padding:0;color:#fff;width:84px}
+  .lkm-tiles b{display:flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:12px;font-size:30px;color:#000;background:var(--primary,#ffde00);margin-bottom:8px}
+  .lkm-tiles .add b{background:#bbb}
+  .lkm-row{display:block;width:100%;min-height:50px;margin-bottom:8px;padding:0 14px;text-align:left;background:#1b1b1e;border:1px solid #2a2a2e;border-radius:8px;color:#fff;font-weight:700;font-size:14px}
+  .lkm-tip{background:#1b1b1e;border-left:3px solid var(--primary,#ffde00);border-radius:8px;padding:12px;margin-bottom:10px}
+  .lkm-tip p{margin:6px 0 0;color:#bbb;font-size:13px}
+
+  /* TV en direct : recherche + menu déroulant, puis chaînes en liste */
+  #lk10-direct{padding-left:12px!important;padding-right:12px!important}
+  #lk10-direct .ld-hero,#lk10-direct .ld-une,#lk10-direct #ld-top,#lk10-direct .ld-cats,#lk10-direct #ld-puces,#lk10-direct #ld-pays,#lk10-direct .ld-tete button{display:none!important}
+  #lk10-direct .ld-panneau{margin-top:70px!important}
+  #lk10-direct .ld-recherche{display:flex!important;flex-wrap:wrap;gap:8px}
+  #lk10-direct #ld-q,#lk10-direct #ld-catsel{display:block!important;flex:1 0 100%;width:100%!important;max-width:none!important;box-sizing:border-box;font-size:16px}
+  #lk10-direct .ld-rail{display:flex!important;flex-direction:column;gap:8px;overflow:visible}
+  #lk10-direct .ld-chaine{display:flex!important;flex-direction:row;align-items:center;gap:12px;width:100%!important;min-width:0;text-align:left;padding:8px}
+  #lk10-direct .ld-chaine>:first-child{width:64px!important;height:56px!important;min-height:0!important;flex:none;overflow:hidden;font-size:11px}
+  #lk10-direct .ld-chaine>:nth-child(2){flex:1;min-width:0}
+  #lk10-direct .ld-etoile{position:static!important;flex:none;font-size:20px}
+}}
+/* façon Netflix : loupe, cloche, avatar + menu des profils, boutons de la une */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  .header-right>:not(#lkm-browse):not(#lkm-loupe):not(#notif-bell-wrap):not(#user-profile-nav):not(.admin-btn){display:none!important}
+  .header-right{gap:18px!important;align-items:center}
+  #lkm-loupe{display:block;order:1;background:none;border:0;color:#fff;font-size:20px;padding:8px}
+  #notif-bell-wrap{order:2}
+  #user-profile-nav{order:3;margin:0!important;gap:6px!important}
+  #user-profile-nav #nav-avatar{width:32px!important;height:32px!important;border:0!important;border-radius:4px!important}
+  #user-profile-nav::after{content:"▾";color:#fff;font-size:12px}
+  .lkm-tiles{flex-wrap:wrap}
+  .lkm-tiles b{overflow:hidden}
+  .lkm-tiles b img{width:100%;height:100%;object-fit:cover}
+
+  #pf-menu{background:#232323!important;border:0!important;border-radius:10px!important;min-width:240px;box-shadow:0 12px 40px #000}
+  #pf-menu .pf-mi{min-height:52px;font-size:15px;gap:14px;color:#fff}
+  #pf-menu .pf-mi img{width:32px;height:32px;border-radius:4px}
+  #pf-menu .pf-mi i{width:32px;text-align:center;font-size:18px;color:#ccc}
+
+  .hero-carousel div:has(>.btn-play-hero){flex-direction:column!important;width:100%;gap:8px!important}
+  .hero-carousel .btn-play-hero,.hero-carousel .btn-info-hero{width:100%!important;min-height:44px;justify-content:center;border-radius:999px!important;border:0!important}
+  .hero-carousel .btn-play-hero{background:#fff!important;color:#000!important}
+  .hero-carousel .btn-info-hero{background:rgba(120,120,120,.55)!important;color:#fff!important}
+  .hero-carousel .hero-controls{display:none!important}
+}}
+/* façon Netflix : Parcourir, titre de catégorie + Genres, grande affiche */
+@media (max-width:768px){
+html:not(.lk10-tv){
+  #lkm-browse{display:block;background:#2b2b2b;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
+  #lkm-tabs{display:none}
+  #lkm-tabs.on{display:block;padding:8px 15px 16px}
+  .lkm-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+  .lkm-head h2{margin:0;font-size:22px;color:#fff}
+  #lkm-tabs .lkm-head button{background:none;border:1px solid #555}
+  #lkm-feature{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:#1b1b1e}
+  #lkm-feature[hidden]{display:none}
+  #lkm-feature>img{width:100%;height:100%;object-fit:cover}
+  #lkm-feature>div{position:absolute;left:0;right:0;bottom:0;padding:60px 14px 14px;background:linear-gradient(transparent,rgba(0,0,0,.92) 45%);color:#fff;text-align:left}
+  #lkm-feature b{display:block;font-size:30px;line-height:1.1;margin-bottom:6px}
+  #lkm-feature small{font-weight:700}
+  #lkm-feature p{font-size:13px;margin:6px 0 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #lkm-tabs #lkm-feature button{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:rgba(120,120,120,.55);color:#fff;font-size:15px}
+  #lkm-tabs #lkm-feature button.go{background:#fff;color:#000}
+  #lkm-sheet.menu>div{margin-left:auto}
 }}
