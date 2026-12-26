@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var D = document;
-  var DEFAULT_API = 'https://backend-cin-lk10.onrender.com';
+  var DEFAULT_API = 'https://backend-cin-lk10-37dc.onrender.com';
   var FLUXORA_BASE = 'https://fluxora.sbs/embed/tv/';
   var FETCH_LIMIT = 120;      // plafond autorisé par server.js
   var PAGE_SIZE = 30;         // cartes par rangée (et par « Afficher plus »)
