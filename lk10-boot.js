@@ -17,7 +17,7 @@
   var box;
   function status(msg, retry) {
     if (!box) {
-      box = D.createElement('div');
+      box = D.createElement('div'); box.id = 'lk10-status';
       box.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100000;background:#111;color:#fff;border:1px solid #ffde00;border-radius:10px;padding:12px 18px;font:700 14px Arial;text-align:center;max-width:90vw';
       D.body.appendChild(box);
     }
