@@ -1,5 +1,5 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=11"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=12"></script> */
 (function () {
   'use strict';
   var D = document;
@@ -134,7 +134,7 @@
     '#lk10-direct{position:fixed;inset:0;z-index:1050;background:var(--dark,#151515);color:#fff;overflow:auto;padding:0 40px 60px}' +
     '#lk10-direct[hidden],#lk10-direct [hidden]{display:none!important}' +
     P+'*{box-sizing:border-box}' +
-    P+'button:not(.btn-play-hero):not(.btn-info-hero),'+P+'input,'+P+'select,'+P+'a{font:inherit;color:#fff;background:#1b1b21;border:2px solid transparent;border-radius:6px;padding:9px 16px;cursor:pointer;text-decoration:none}' +
+    P+'button:where(:not(.btn-play-hero):not(.btn-info-hero)),'+P+'input,'+P+'select,'+P+'a{font:inherit;color:#fff;background:#1b1b21;border:2px solid transparent;border-radius:6px;padding:9px 16px;cursor:pointer;text-decoration:none}' +
     P+'button:focus-visible,'+P+'input:focus,'+P+'select:focus,'+P+'a:focus-visible{outline:none;border-color:#fff}' +
     P+'button:disabled{opacity:.4}' +
     P+'.rouge,'+P+'[aria-pressed="true"]{background:var(--primary,#ffde00);color:#000}' +
@@ -752,6 +752,70 @@
     maj();
     setInterval(maj, 2000);
   }
+
+  /* ---------- Habillage « Ciné LK10 » et responsive ---------- */
+  style.textContent += `
+#lk10-direct{--j:var(--primary,#ffde00);overflow-x:hidden;padding:0 40px calc(60px + env(safe-area-inset-bottom,0px))}
+#lk10-direct .ld-hero{margin:0 -40px;min-height:clamp(360px,58vh,560px);align-items:flex-end;background-color:#151515;background-image:radial-gradient(60% 80% at 80% 40%,rgba(255,222,0,.2),transparent 70%),linear-gradient(0deg,#151515,#0b0b0b)!important}
+#lk10-direct .ld-texte .hero-title{font-size:clamp(30px,5vw,58px);margin:10px 0 0}
+#lk10-direct .ld-boutons button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 26px;border-radius:6px;font-weight:900;text-transform:uppercase;font-size:14px;box-shadow:none;opacity:1}
+#lk10-direct .ld-boutons .btn-play-hero{background:var(--j)!important;color:#000!important;border:2px solid var(--j)!important}
+#lk10-direct .ld-boutons .btn-info-hero{background:rgba(0,0,0,.5)!important;color:#fff!important;border:2px solid rgba(255,222,0,.55)!important}
+#lk10-direct .ld-boutons button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#lk10-direct .ld-carte-verre{background:none;backdrop-filter:none;width:280px;align-self:center}
+#lk10-direct .ld-carte-verre .ld-logo{height:180px;filter:drop-shadow(0 12px 30px #000)}
+#lk10-direct .ld-carte-verre .ld-init{height:180px;line-height:180px;font-size:64px}
+#lk10-direct .ld-une{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px}
+#lk10-direct .ld-une>*{scroll-snap-align:start}
+#lk10-direct .ld-une,#lk10-direct .ld-rail,#lk10-direct #ld-puces{scrollbar-width:none}
+#lk10-direct .ld-une::-webkit-scrollbar,#lk10-direct .ld-rail::-webkit-scrollbar,#lk10-direct #ld-puces::-webkit-scrollbar{display:none}
+#lk10-direct .ld-tuile{border:1px solid #262626;background:#1a1a1a}
+#lk10-direct .ld-tuile:hover{border-color:var(--j)}
+#lk10-direct .ld-panneau{margin-top:28px}
+#lk10-direct .ld-recherche input,#lk10-direct .ld-recherche select,#lk10-direct .ld-recherche button{height:46px;background:#1a1a1a;border:1px solid #333}
+#lk10-direct .ld-recherche :focus{border-color:var(--j)}
+#lk10-direct .ld-cats #ld-puces button{font-size:13px;font-weight:700;background:#1a1a1a;border:1px solid #333;padding:8px 16px;white-space:nowrap}
+#lk10-direct .ld-recherche [aria-pressed="true"],#lk10-direct .ld-cats #ld-puces [aria-pressed="true"]{background:var(--j);border-color:var(--j);color:#000}
+#lk10-direct .ld-barre button.rouge,#lk10-direct #ld-skip.rouge{background:var(--j);color:#000}
+#lk10-direct .ld-tete{margin:34px 0 12px;flex-wrap:nowrap}
+#lk10-direct .ld-tete .row-title{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#lk10-direct .ld-tete span{white-space:nowrap}
+#lk10-direct .ld-tete button{flex-shrink:0;background:#1a1a1a;border:1px solid #333;padding:7px 14px}
+#lk10-direct .ld-rail{gap:12px;scroll-snap-type:x proximity}
+#lk10-direct .ld-chaine{flex:0 0 200px;scroll-snap-align:start;background:#1a1a1a}
+#lk10-direct .ld-chaine .ld-badge{padding:0;background:#0c0c0c}
+#lk10-direct .ld-chaine .ld-logo{height:118px;padding:18px;background:none;border-radius:0}
+#lk10-direct .ld-chaine .ld-init{height:118px;line-height:118px;padding:0;background:none}
+#lk10-direct .ld-chaine .ld-txt{background:#1a1a1a;border-top:1px solid #262626}
+#lk10-direct .ld-rail-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+@media(max-width:900px){
+#lk10-direct{padding-left:14px;padding-right:14px}
+#lk10-direct .ld-hero{margin:0 -14px;padding-left:14px;padding-right:14px;padding-bottom:22px;min-height:340px}
+#lk10-direct .ld-carte-verre{display:none}
+#lk10-direct .ld-tete span,#lk10-direct .ld-tete button[aria-label]{display:none}
+#lk10-direct .ld-tete .row-title{margin-right:auto;font-size:15px}
+#lk10-direct #ld-suite{display:none}
+}
+@media(max-width:600px){
+#lk10-direct .ld-boutons{display:grid;grid-template-columns:1fr}
+#lk10-direct .ld-une{grid-auto-columns:72%}
+#lk10-direct .ld-recherche{display:grid;grid-template-columns:1fr auto auto auto;gap:8px}
+#lk10-direct #ld-q{grid-column:1/-1;width:100%}
+#lk10-direct #ld-pays{min-width:0;width:100%}
+#lk10-direct .ld-chaine{flex-basis:44%}
+#lk10-direct .ld-rail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#lk10-direct .ld-chaine .ld-logo,#lk10-direct .ld-chaine .ld-init{height:92px}
+#lk10-direct .ld-chaine .ld-init{line-height:92px}
+#lk10-direct .ld-barre .ld-txt{flex-basis:60%}
+#lk10-direct .ld-barre>button,#lk10-direct .ld-barre>a{flex:1 1 auto}
+#lk10-direct #ld-flot.ld-mini{left:8px;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+}
+#lk10-direct :is(button,input,select,a):focus-visible{border-color:#fff!important}`;
+  /* Le header change de hauteur quand on tourne le téléphone */
+  window.addEventListener('resize', function () {
+    var h = D.querySelector('header');
+    if (page && !page.hidden && h) $('.ld-hero').style.paddingTop = (h.offsetHeight + 30) + 'px';
+  });
 
   D.head.appendChild(style);
   if (D.querySelector('#main-nav .nav-links')) installerMenu();
