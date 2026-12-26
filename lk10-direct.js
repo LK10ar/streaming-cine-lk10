@@ -1,12 +1,15 @@
 /* lk10-direct.js : « TV en direct » Fluxora (toutes les chaînes MongoDB, design à la une + rails + pagination).
-   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=6"></script> */
+   Ajouter AVANT lk10-nav.js : <script src="lk10-direct.js?v=7"></script> */
 (function () {
   'use strict';
   var D = document;
   var DEFAULT_API = 'https://backend-cin-lk10.onrender.com';
   var FLUXORA_BASE = 'https://fluxora.sbs/embed/tv/';
   var FETCH_LIMIT = 120;      // plafond autorisé par server.js
-  var PAGE_SIZE = 60;         // nb max de cartes affichées par page (fluide sur mobile/TV)
+  var PAGE_SIZE = 30;         // cartes par rangée (et par « Afficher plus »)
+  var PUB_URL = '';           // adresse de ta publicité ('' = pas de pub)
+  var PUB_SECONDES = 8;       // délai avant de pouvoir passer la pub
+  var lang = 'fr', pays = '', limiteGrille = 30, lecture = 0, minuteriePub = 0;
   var MAX_CACHE_PAGES = 20;   // jusqu'à 2 400 chaînes en cache local ; au-delà, pagination serveur
 
   var cache = null;           // toutes les chaînes une fois chargées
@@ -117,44 +120,60 @@
     catch (e) { try { node.scrollIntoView(false); } catch (e2) {} }
   }
 
+  var T = {
+    fr: { now:'En ce moment', live:'En direct', next:'Ensuite', watch:'Regarder en direct', all:'Voir toutes les chaînes', ch:'chaînes', top:'À la une', q:'Chercher une chaîne', pays:'Tous les pays', tout:'Toutes', voir:'Voir tout', moins:'Réduire', close:'Fermer', plus:'Afficher plus', none:'Aucune chaîne ne correspond. Essaie un autre nom.', load:'Chargement des chaînes…', login:'Connexion', compte:'Mon compte', pub:'Publicité', skip:'Passer', tab:'Ouvrir dans un onglet', del:'Retirer cette chaîne' },
+    en: { now:'On now', live:'Live', next:'Up next', watch:'Watch live', all:'See all channels', ch:'channels', top:'Featured', q:'Search channels', pays:'All countries', tout:'All', voir:'See all', moins:'Show less', close:'Close', plus:'Show more', none:'No matching channel. Try another name.', load:'Loading channels…', login:'Sign in', compte:'My account', pub:'Advert', skip:'Skip', tab:'Open in a new tab', del:'Remove this channel' }
+  };
+  try { if (localStorage.getItem('lk10Lang') === 'en') lang = 'en'; } catch (e) {}
+  function t(k) { return T[lang][k]; }
+  function paysDe(c) { return String(c.pays || c.langue || '').trim(); }
+
+  var P = '#lk10-direct ';
   var style = el('style', {},
-    '#lk10-direct{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100000;background:#0d0d0f;color:#fff;overflow:auto;padding:20px 4vw 48px}' +
+    '#lk10-direct{position:fixed;inset:0;z-index:100000;background:#0b0b0e;color:#fff;overflow:auto;padding:0 4vw 60px}' +
     '#lk10-direct[hidden],#lk10-direct [hidden]{display:none!important}' +
-    '.ld-top,.ld-actions,.ld-admin,.ld-puces,.ld-pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}' +
-    '.ld-top h2{margin:0 auto 0 0;font-size:1.7rem}' +
-    '#lk10-direct button,#lk10-direct input,#lk10-direct a{font:inherit;border-radius:8px;border:2px solid transparent;background:#1c1c21;color:#fff;padding:10px 16px;text-decoration:none;cursor:pointer}' +
-    '#lk10-direct button:disabled{opacity:.45;cursor:not-allowed}' +
-    '#lk10-direct button:focus,#lk10-direct input:focus,#lk10-direct a:focus{outline:none;border-color:var(--primary,#ffde00)}' +
-    '.ld-une{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(220px,1fr);gap:20px;margin-bottom:24px}' +
-    '#ld-cadre{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:10px;overflow:hidden}' +
-    '#ld-cadre iframe{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0;background:#000}' +
-    '.ld-play-wrap{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;padding:16px}' +
-    '#lk10-direct #ld-play{background:var(--primary,#ffde00);color:#000;font-weight:700;padding:16px 28px}' +
-    '#lk10-direct #ld-play:focus{border-color:#fff}' +
-    '.ld-fiche{align-self:center;min-width:0}' +
-    '.ld-num{font-size:4.5rem;font-weight:900;line-height:1;color:var(--primary,#ffde00);font-variant-numeric:tabular-nums}' +
-    '.ld-fiche h3{font-size:1.8rem;margin:8px 0 4px;word-wrap:break-word}' +
-    '.ld-fiche p{margin:0 0 16px;color:#aaa}' +
-    '#ld-info{font-size:.92rem;color:#aaa;margin:0 0 14px}' +
-    '#lk10-direct .ld-puces button[aria-pressed="true"]{background:#fff;color:#000}' +
-    '.ld-ligne h4{margin:0 0 10px;font-size:1.1rem}' +
-    '.ld-rail{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 18px}' +
-    '.ld-rail.ld-rail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));overflow-x:visible}' +
-    '#lk10-direct .ld-chaine{flex:0 0 210px;min-width:0;min-height:92px;display:flex;gap:12px;align-items:center;text-align:left;border-bottom-color:#333}' +
-    '#lk10-direct .ld-rail-grid .ld-chaine{flex:none;width:100%}' +
-    '.ld-badge{width:46px;flex-shrink:0;display:flex;align-items:center;justify-content:center}' +
-    '.ld-chaine b{font-size:1.45rem;color:#777;font-variant-numeric:tabular-nums}' +
-    '.ld-logo{width:44px;height:44px;object-fit:contain;border-radius:6px;background:#111;display:block}' +
-    '.ld-chaine-txt{flex:1;min-width:0}' +
-    '.ld-chaine strong,.ld-chaine small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.ld-chaine small{color:#aaa;margin-top:2px}' +
-    '#lk10-direct .ld-chaine[aria-pressed="true"]{border-bottom-color:var(--primary,#ffde00);background:#2a2a30}' +
-    '#lk10-direct .ld-chaine:focus{border-color:var(--primary,#ffde00)}' +
-    '.ld-pager{justify-content:center;margin-top:8px}' +
-    '#ld-msg{font-size:.92rem;color:#ccc}' +
-    '@media(max-width:800px){.ld-une{grid-template-columns:1fr}.ld-num{font-size:2.6rem}#lk10-direct .ld-chaine{flex-basis:175px}.ld-rail.ld-rail-grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}' +
-    '#lk10-direct-nav{display:none}#lk10-direct-nav.on{display:flex}' +
-    '@media(max-width:992px){#lk10-direct-nav.on{display:block}}'
+    P+'*{box-sizing:border-box}' +
+    P+'button,'+P+'input,'+P+'select,'+P+'a{font:inherit;color:#fff;background:#1b1b21;border:2px solid transparent;border-radius:999px;padding:9px 16px;cursor:pointer;text-decoration:none}' +
+    P+'button:focus-visible,'+P+'input:focus,'+P+'select:focus,'+P+'a:focus-visible{outline:none;border-color:#fff}' +
+    P+'button:disabled{opacity:.4}' +
+    P+'.rouge,'+P+'[aria-pressed="true"]{background:#e50914}' +
+    P+'.verre{background:rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}' +
+    '.ld-nav{position:sticky;top:12px;z-index:5;width:max-content;max-width:100%;margin:12px auto;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(22,22,28,.88);backdrop-filter:blur(14px);overflow-x:auto;white-space:nowrap}' +
+    '.ld-logo-site{font-weight:900;margin:0 8px}#ld-liens{display:flex;gap:4px}' +
+    P+'.ld-nav a,'+P+'.ld-nav button{padding:6px 12px;flex-shrink:0;background:transparent}' +
+    P+'.ld-nav [aria-pressed="true"]{background:#e50914}' +
+    '.ld-hero{position:relative;min-height:480px;border-radius:22px;padding:40px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px;background:#2a0c10 center/cover}' +
+    '.ld-texte{max-width:620px;min-width:0}.ld-texte h2{font-size:clamp(2.2rem,6vw,4.6rem);line-height:1.02;margin:8px 0 12px;overflow-wrap:anywhere}' +
+    '.ld-texte p{color:#ddd;margin:0 0 12px}.ld-pastille{display:inline-block;background:#e50914;border-radius:999px;padding:5px 12px;font-weight:700;font-size:.85rem;margin-right:10px}' +
+    '.ld-barreprog{height:5px;max-width:420px;background:#ffffff33;border-radius:9px;margin-bottom:10px}.ld-barreprog i{display:block;height:100%;background:#e50914;border-radius:9px}' +
+    '.ld-boutons{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 12px}' +
+    '.ld-carte-verre{width:220px;flex-shrink:0;border-radius:20px;padding:24px;text-align:center}' +
+    '.ld-logo{width:100%;height:80px;object-fit:contain;display:block}.ld-init{display:block;font-size:1.8rem;font-weight:900;line-height:80px;text-align:center}' +
+    '.ld-titre-section{margin:28px 0 12px;font-size:1.2rem}' +
+    '.ld-une{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}' +
+    P+'.ld-tuile{display:flex;align-items:center;gap:10px;text-align:left;border-radius:14px;padding:10px;min-width:0}' +
+    '.ld-tuile .ld-badge{width:46px;flex-shrink:0}.ld-tuile .ld-logo{height:40px}.ld-tuile .ld-init{font-size:1rem;line-height:40px}' +
+    '.ld-txt{min-width:0;flex:1}.ld-txt strong,.ld-txt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld-txt small{color:#aaa}' +
+    '.ld-panneau{background:#141419;border-radius:20px;padding:18px;margin-top:24px}' +
+    '.ld-recherche,.ld-cats,.ld-tete,.ld-barre,.ld-admin,.ld-actions{display:flex;gap:10px;align-items:center}' +
+    P+'#ld-q{flex:1;min-width:0;padding:14px 20px}' +
+    '.ld-cats{margin-top:14px}#ld-puces{display:flex;gap:8px;overflow-x:auto;flex:1}#ld-puces button{flex-shrink:0}' +
+    '.ld-lecteur{margin-top:20px;border-radius:18px;overflow:hidden;background:#141419}' +
+    '#ld-cadre{position:relative;padding-top:56.25%;background:#000}#ld-cadre iframe{position:absolute;inset:0;width:100%;height:100%;border:0}' +
+    P+'#ld-skip{position:absolute;right:14px;bottom:14px;background:#000c}.ld-etiquette{position:absolute;left:14px;top:14px;z-index:1;background:#000c;padding:4px 10px;border-radius:8px}' +
+    '.ld-barre{flex-wrap:wrap;padding:12px}.ld-barre .ld-badge{width:60px}.ld-barre .ld-logo{height:40px}.ld-barre .ld-init{font-size:1rem;line-height:40px}' +
+    '.ld-tete{margin:30px 0 10px;flex-wrap:wrap}.ld-tete h3{margin:0}.ld-tete span{color:#999;margin-right:auto}' +
+    '.ld-rail{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-behavior:smooth}' +
+    P+'.ld-chaine{flex:0 0 230px;min-width:0;padding:0;border-radius:16px;overflow:hidden;text-align:left;background:#15151a}' +
+    P+'.ld-chaine[aria-pressed="true"]{border-color:#e50914;background:#15151a}' +
+    '.ld-chaine .ld-badge{display:block;padding:18px;background:radial-gradient(ellipse at top,#e5091488,transparent 70%)}' +
+    '.ld-chaine .ld-logo,.ld-chaine .ld-init{background:#08080a;border-radius:12px;padding:10px;height:100px}.ld-chaine .ld-init{line-height:80px}' +
+    '.ld-chaine .ld-txt{display:block;background:#23232b;padding:10px 14px}' +
+    P+'.ld-rail-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}' +
+    '.ld-plus{text-align:center}.ld-admin{flex-wrap:wrap;margin-top:30px}' +
+    '@media(max-width:1100px){.ld-une{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
+    '@media(max-width:700px){.ld-hero{padding:20px;min-height:420px}.ld-carte-verre{display:none}.ld-une{grid-template-columns:repeat(2,minmax(0,1fr))}.ld-recherche{flex-wrap:wrap}'+P+'#ld-q{flex-basis:100%}'+P+'.ld-chaine{flex-basis:190px}}' +
+    '#lk10-direct-nav{display:none}#lk10-direct-nav.on{display:flex}@media(max-width:992px){#lk10-direct-nav.on{display:block}}'
   );
 
   function setBusy(busy) {
@@ -182,390 +201,214 @@
   }
 
   function construire() {
-    page = el('div', { id: 'lk10-direct', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'TV en direct' });
+    page = el('div', { id:'lk10-direct', role:'dialog', 'aria-modal':'true', 'aria-label':'TV en direct' });
     page.hidden = true;
     page.innerHTML =
-      '<div class="ld-top"><h2>TV en direct</h2>' +
-        '<input type="search" id="ld-q" placeholder="Chercher (nom, langue, catégorie)" aria-label="Chercher une chaîne">' +
-        '<button type="button" id="ld-x">Fermer</button></div>' +
-      '<div class="ld-une" hidden><div id="ld-cadre"></div>' +
-        '<div class="ld-fiche"><div class="ld-num" id="ld-num"></div><h3 id="ld-titre"></h3><p id="ld-sous"></p>' +
-          '<div class="ld-actions"><button type="button" id="ld-retry" hidden>Réessayer</button>' +
-            '<a id="ld-ext" target="_blank" rel="noopener">Ouvrir dans un onglet</a>' +
-            '<button type="button" id="ld-del" hidden>Retirer cette chaîne</button></div></div></div>' +
-      '<div class="ld-puces" aria-label="Filtrer par catégorie ou langue" hidden></div>' +
-      '<p id="ld-info"></p>' +
-      '<div class="ld-grille"></div>' +
-      '<p id="ld-vide" hidden>Aucune chaîne ne correspond. Essaie un autre nom.</p>' +
-      '<div class="ld-pager" hidden>' +
-        '<button type="button" id="ld-prev">Précédent</button>' +
-        '<span id="ld-page-label"></span>' +
-        '<button type="button" id="ld-next">Suivant</button></div>' +
-      '<div class="ld-admin" hidden>' +
-        '<input id="ld-nom" placeholder="Nom" maxlength="80" aria-label="Nom">' +
-        '<input id="ld-langue" placeholder="Langue" maxlength="40" aria-label="Langue">' +
-        '<input id="ld-cat" placeholder="Catégorie" maxlength="40" aria-label="Catégorie">' +
-        '<input id="ld-slug" placeholder="Slug ou lien Fluxora" maxlength="200" aria-label="Slug Fluxora">' +
+      '<nav class="ld-nav"><span class="ld-logo-site">Ciné LK10</span><span id="ld-liens"></span><button type="button" id="ld-loupe" aria-label="Recherche">🔍</button>' +
+        '<button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button><button type="button" id="ld-login"></button><button type="button" id="ld-x" aria-label="Fermer la TV">✕</button></nav>' +
+      '<div class="ld-hero"></div><h3 class="ld-titre-section" id="ld-top"></h3><div class="ld-une"></div>' +
+      '<div class="ld-panneau"><div class="ld-recherche"><input type="search" id="ld-q"><select id="ld-pays" aria-label="Pays"></select></div>' +
+        '<div class="ld-cats"><div id="ld-puces"></div><button type="button" id="ld-suite" aria-label="Catégories suivantes">›</button></div></div>' +
+      '<div class="ld-lecteur" hidden><div id="ld-cadre"></div><div class="ld-barre"></div></div>' +
+      '<p id="ld-info" role="status"></p><div class="ld-grille"></div>' +
+      '<div class="ld-admin" hidden><input id="ld-nom" placeholder="Nom" maxlength="80"><input id="ld-langue" placeholder="Langue" maxlength="40">' +
+        '<input id="ld-cat" placeholder="Catégorie" maxlength="40"><input id="ld-slug" placeholder="Slug ou lien Fluxora" maxlength="200">' +
         '<button type="button" id="ld-add">Ajouter</button><span id="ld-msg" role="status"></span></div>';
     D.body.appendChild(page);
 
-    $('#ld-x').onclick = function () { fermer(false); };
-    $('#ld-q').oninput = function () {
-      clearTimeout(searchTimer);
-      pageNum = 1;
-      if (cache) {
-        appliquerFiltre(true);
-      } else {
-        searchTimer = setTimeout(function () { chargerServeur(1, true); }, 300);
-      }
-    };
-    $('#ld-prev').onclick = function () {
-      if (pageNum <= 1) return;
-      pageNum--;
-      if (cache) appliquerFiltre(true);
-      else chargerServeur(pageNum, true);
-      page.scrollTop = 0;
-    };
-    $('#ld-next').onclick = function () {
-      if (pageNum >= totalPages) return;
-      pageNum++;
-      if (cache) appliquerFiltre(true);
-      else chargerServeur(pageNum, true);
-      page.scrollTop = 0;
-    };
-    $('#ld-retry').onclick = function () { if (courante) lire(courante); };
-    $('#ld-add').onclick = ajouterChaine;
-    $('#ld-del').onclick = retirerChaine;
-  }
-
-  function fiche() {
-    var c = courante || listePage[0] || null;
-    $('.ld-une').hidden = !c;
-    if (!c) return;
-    var idxPage = -1;
-    for (var i = 0; i < listePage.length; i++) {
-      if (listePage[i].slug === c.slug) { idxPage = i; break; }
-    }
-    var num = numeroDe(c, idxPage);
-    $('#ld-num').textContent = num > 0 ? padNum(num) : '--';
-    $('#ld-titre').textContent = c.nom || c.slug;
-    $('#ld-sous').textContent = (courante ? 'En direct · ' : 'À la une · ') + sousTitre(c);
-    $('#ld-ext').href = urlLecteur(c.slug);
-    $('#ld-retry').hidden = !courante;
-    $('#ld-del').hidden = !admin() || !courante;
-    if (!courante) {
-      var existant = $('#ld-play');
-      if (existant && existant.getAttribute('data-slug') === c.slug) return;
-      var cadre = $('#ld-cadre');
-      vider(cadre);
-      var wrap = el('div', { class: 'ld-play-wrap' });
-      var b = el('button', { type: 'button', id: 'ld-play', 'data-slug': c.slug }, 'Regarder en direct');
+    /* Liens du menu : repris du menu du site */
+    var liens = D.querySelectorAll('#main-nav .nav-links a');
+    Array.prototype.forEach.call(liens, function (src) {
+      var ici = !!src.closest('#lk10-direct-nav');
+      var b = el('button', { type:'button', 'aria-pressed':String(ici) }, src.textContent.trim());
+      b.onclick = function () { if (!ici) { fermer(false); src.click(); } };
+      $('#ld-liens').appendChild(b);
+    });
+    Array.prototype.forEach.call(page.querySelectorAll('[data-lang]'), function (b) {
       b.onclick = function () {
-        lire(c);
-        majSelection();
-        var retry = $('#ld-retry');
-        if (retry) retry.focus();
+        lang = b.getAttribute('data-lang');
+        try { localStorage.setItem('lk10Lang', lang); } catch (e) {}
+        appliquerFiltre();
       };
-      wrap.appendChild(b);
-      cadre.appendChild(wrap);
-    }
+    });
+    $('#ld-x').onclick = function () { fermer(false); };
+    $('#ld-loupe').onclick = function () { $('#ld-q').focus(); safeScrollIntoView($('#ld-q')); };
+    /* Connexion : clique le bouton du site (adapte le sélecteur au besoin) */
+    $('#ld-login').onclick = function () {
+      var b = D.querySelector('#login-btn,.login-btn,#account-btn,[data-login]');
+      if (b) { fermer(false); b.click(); }
+    };
+    $('#ld-q').oninput = function () { limiteGrille = PAGE_SIZE; appliquerFiltre(); };
+    $('#ld-pays').onchange = function () { pays = this.value; limiteGrille = PAGE_SIZE; appliquerFiltre(); };
+    $('#ld-suite').onclick = function () { $('#ld-puces').scrollLeft += 300; };
+    $('#ld-add').onclick = ajouterChaine;
   }
 
-  function majSelection() {
-    if (!page) return;
-    var btns = page.querySelectorAll('.ld-chaine');
-    for (var i = 0; i < btns.length; i++) {
-      var slug = btns[i].getAttribute('data-slug');
-      btns[i].setAttribute('aria-pressed', String(!!(courante && courante.slug === slug)));
+  function logo(c) {
+    var box = el('span', { class:'ld-badge' });
+    var init = el('span', { class:'ld-init' }, String(c.nom || c.slug).slice(0, 3).toUpperCase());
+    if (c.logo && /^https?:\/\//i.test(c.logo)) {
+      var img = el('img', { class:'ld-logo', src:c.logo, alt:'', loading:'lazy' });
+      img.onerror = function () { box.replaceChild(init, img); };
+      box.appendChild(img);
+    } else box.appendChild(init);
+    return box;
+  }
+  function textes(c, sous) {
+    var s = el('span', { class:'ld-txt' });
+    s.appendChild(el('strong', {}, c.nom || c.slug));
+    s.appendChild(el('small', {}, sous));
+    return s;
+  }
+  function carte(c, classe, sous) {
+    var b = el('button', { type:'button', class:classe, 'data-slug':c.slug });
+    if (classe === 'ld-chaine') b.setAttribute('aria-pressed', String(!!(courante && courante.slug === c.slug)));
+    b.appendChild(logo(c));
+    b.appendChild(textes(c, sous));
+    b.onclick = function () { lire(c); };
+    return b;
+  }
+  function bouton(texte, classe, action) {
+    var b = el('button', { type:'button', class:classe }, texte);
+    b.onclick = action;
+    return b;
+  }
+  function heure(d) { return new Date(d).toLocaleTimeString(lang, { hour:'2-digit', minute:'2-digit' }); }
+
+  /* Guide TV facultatif : c.programme = {titre, description, debut, fin, image}, c.suivant = {titre, debut} */
+  function banniere() {
+    var h = $('.ld-hero');
+    vider(h);
+    var c = cache.filter(function (x) { return x.programme; })[0] || cache[0];
+    h.hidden = !c;
+    if (!c) return;
+    var p = c.programme || {}, image = p.image || c.image;
+    h.style.backgroundImage = 'linear-gradient(90deg,#08080af2 25%,#08080a55)' +
+      (image && /^https?:\/\/[^"\\]+$/.test(image) ? ',url("' + image + '")' : ',linear-gradient(120deg,#000,#5a0d14)');
+    var g = el('div', { class:'ld-texte' });
+    var deb = Date.parse(p.debut), fin = Date.parse(p.fin), horaire = deb && fin;
+    g.appendChild(el('span', { class:'ld-pastille' }, t('now') + (horaire ? ' · ' + heure(deb) + ' – ' + heure(fin) : '')));
+    g.appendChild(el('span', {}, groupeDe(c)));
+    g.appendChild(el('h2', {}, p.titre || c.nom || c.slug));
+    if (p.description) g.appendChild(el('p', {}, p.description));
+    if (horaire && fin > deb) {
+      var barre = el('div', { class:'ld-barreprog' }), i = el('i');
+      i.style.width = Math.max(0, Math.min(100, (Date.now() - deb) / (fin - deb) * 100)) + '%';
+      barre.appendChild(i); g.appendChild(barre);
     }
+    if (c.suivant && c.suivant.titre) g.appendChild(el('p', {}, t('next') + ' : ' + c.suivant.titre));
+    var bs = el('div', { class:'ld-boutons' });
+    bs.appendChild(bouton(t('watch'), 'rouge', function () { lire(c); }));
+    bs.appendChild(bouton(t('all'), 'verre', function () { safeScrollIntoView($('.ld-grille')); }));
+    g.appendChild(bs);
+    g.appendChild(el('small', {}, totalGlobal + ' ' + t('ch')));
+    h.appendChild(g);
+    var v = el('div', { class:'ld-carte-verre verre' });
+    v.appendChild(logo(c));
+    v.appendChild(el('span', { class:'ld-pastille' }, t('live')));
+    h.appendChild(v);
   }
 
-  function afficherVue(sourceGroupes, estCache) {
-    if (!page) return;
-    var q = ($('#ld-q').value || '').trim();
+  function options() {
+    var sel = $('#ld-pays'), vus = {};
+    cache.forEach(function (c) { if (paysDe(c)) vus[paysDe(c)] = 1; });
+    vider(sel);
+    sel.appendChild(el('option', { value:'' }, t('pays')));
+    Object.keys(vus).sort().forEach(function (v) { sel.appendChild(el('option', { value:v }, v)); });
+    sel.value = pays;
+    var puces = $('#ld-puces'), x = puces.scrollLeft;
+    vider(puces);
+    [''].concat(groupesUniques(cache)).forEach(function (g) {
+      var b = bouton(g || t('tout'), '', function () { choisir(g); });
+      b.setAttribute('aria-pressed', String(g === filtre));
+      puces.appendChild(b);
+    });
+    puces.scrollLeft = x;
+  }
+  function choisir(g) {
+    filtre = g; limiteGrille = PAGE_SIZE; appliquerFiltre();
+    var actif = $('#ld-puces [aria-pressed="true"]');
+    if (actif) actif.focus();
+  }
 
-    /* Puces de filtre */
-    var groupesAll = groupesUniques(sourceGroupes);
-    var afficherPuces = groupesAll.length > 1 || (groupesAll.length === 1 && groupesAll[0] !== 'Autres');
-    var pucesWrap = $('.ld-puces');
-    vider(pucesWrap);
-    pucesWrap.hidden = !afficherPuces;
-    if (afficherPuces) {
-      var choix = [''].concat(groupesAll);
-      if (filtre && choix.indexOf(filtre) === -1) choix.push(filtre);
-      choix.forEach(function (g) {
-        var b = el('button', { type: 'button', 'aria-pressed': String(g === filtre), 'data-filtre': g }, g || 'Toutes');
-        b.onclick = function () {
-          filtre = g;
-          pageNum = 1;
-          if (!estCache && g) {
-            var champ = 'categorie';
-            for (var i = 0; i < sourceGroupes.length; i++) {
-              if (groupeDe(sourceGroupes[i]) === g) {
-                champ = String(sourceGroupes[i].categorie || '').trim() ? 'categorie' : (String(sourceGroupes[i].langue || '').trim() ? 'langue' : '');
-                break;
-              }
-            }
-            filtreMeta = champ ? { field: champ, value: g } : null;
-          } else {
-            filtreMeta = null;
-          }
-          if (cache) appliquerFiltre(true);
-          else chargerServeur(1, true);
-          for (var j = 0; j < pucesWrap.children.length; j++) {
-            if (pucesWrap.children[j].getAttribute('data-filtre') === g) {
-              pucesWrap.children[j].focus();
-              break;
-            }
-          }
-        };
-        pucesWrap.appendChild(b);
-      });
-    }
-
-    /* Rails ou grille */
+  function rangees() {
+    var q = normaliser($('#ld-q').value.trim());
+    var liste = cache.filter(function (c) {
+      return (!filtre || groupeDe(c) === filtre) && (!pays || paysDe(c) === pays) &&
+        (!q || normaliser([c.nom, c.slug, c.langue, c.categorie, c.pays].join(' ')).indexOf(q) !== -1);
+    });
     var grille = $('.ld-grille');
     vider(grille);
-    var groupesPage = groupesUniques(listePage);
-    var enGrille = groupesPage.length <= 1 || !!filtre;
-
-    groupesPage.forEach(function (g) {
-      var items = [];
-      for (var i = 0; i < listePage.length; i++) {
-        if (groupeDe(listePage[i]) === g) items.push({ c: listePage[i], idx: i });
-      }
-      var ligne = el('section', { class: 'ld-ligne' });
-      var titreLigne = (groupesPage.length === 1 && g === 'Autres')
-        ? (q ? 'Résultats de recherche' : 'Toutes les chaînes')
-        : g;
-      ligne.appendChild(el('h4', {}, titreLigne));
-
-      var rail = el('div', { class: enGrille ? 'ld-rail ld-rail-grid' : 'ld-rail' });
-      items.forEach(function (entry) {
-        var c = entry.c;
-        var num = numeroDe(c, entry.idx);
-        var b = el('button', {
-          type: 'button',
-          class: 'ld-chaine',
-          'data-slug': c.slug,
-          'aria-pressed': String(!!(courante && courante.slug === c.slug))
-        });
-
-        var badge = el('span', { class: 'ld-badge' });
-        var numEl = el('b', {}, padNum(num));
-        if (c.logo && /^https?:\/\//i.test(c.logo)) {
-          var img = el('img', { class: 'ld-logo', src: c.logo, alt: '', loading: 'lazy' });
-          img.onerror = function () {
-            if (img.parentNode) img.parentNode.replaceChild(numEl, img);
-          };
-          badge.appendChild(img);
-        } else {
-          badge.appendChild(numEl);
-        }
-
-        var texte = el('span', { class: 'ld-chaine-txt' });
-        texte.appendChild(el('strong', {}, c.nom || c.slug));
-        texte.appendChild(el('small', {}, sousTitre(c)));
-        b.appendChild(badge);
-        b.appendChild(texte);
-        b.onclick = function () {
-          lire(c);
-          majSelection();
-          var retry = $('#ld-retry');
-          if (retry) retry.focus();
-        };
-        rail.appendChild(b);
+    groupesUniques(liste).forEach(function (g) {
+      var items = liste.filter(function (c) { return groupeDe(c) === g; });
+      var tete = el('div', { class:'ld-tete' });
+      var rail = el('div', { class:filtre ? 'ld-rail ld-rail-grid' : 'ld-rail' });
+      tete.appendChild(el('h3', {}, g));
+      tete.appendChild(el('span', {}, items.length + ' ' + t('ch')));
+      tete.appendChild(bouton(filtre ? t('moins') : t('voir'), '', function () { choisir(filtre ? '' : g); }));
+      if (!filtre) [-1, 1].forEach(function (sens) {
+        var b = bouton(sens < 0 ? '‹' : '›', '', function () { rail.scrollLeft += sens * rail.clientWidth * 0.8; });
+        b.setAttribute('aria-label', g + (sens < 0 ? ' : précédent' : ' : suivant'));
+        tete.appendChild(b);
       });
-      ligne.appendChild(rail);
-      grille.appendChild(ligne);
+      items.slice(0, filtre ? limiteGrille : PAGE_SIZE).forEach(function (c) {
+        rail.appendChild(carte(c, 'ld-chaine', [g, paysDe(c)].filter(Boolean).join(' · ')));
+      });
+      grille.appendChild(tete);
+      grille.appendChild(rail);
+      if (filtre && items.length > limiteGrille) {
+        var plus = el('div', { class:'ld-plus' });
+        plus.appendChild(bouton(t('plus'), '', function () { limiteGrille += PAGE_SIZE; rangees(); }));
+        grille.appendChild(plus);
+      }
     });
+    $('#ld-info').textContent = cacheCharging ? t('load') : (liste.length ? '' : t('none'));
+  }
 
-    /* Infos et pagination */
-    var info = $('#ld-info');
-    if (cacheCharging && !q && !filtre) {
-      info.textContent = totalGlobal + ' chaînes en base — chargement complet…';
-    } else {
-      info.textContent = totalFiltre + ' chaîne' + (totalFiltre > 1 ? 's' : '') +
-        (q || filtre ? ' trouvée(s)' : '') +
-        (totalPages > 1 ? ' — Page ' + pageNum + ' / ' + totalPages : '');
-    }
-
-    var vide = $('#ld-vide');
-    vide.textContent = (q || filtre)
-      ? 'Aucune chaîne ne correspond. Essaie un autre nom.'
-      : 'Aucune chaîne enregistrée dans MongoDB.';
-    vide.hidden = listePage.length > 0;
-
-    var pager = $('.ld-pager');
-    pager.hidden = totalPages <= 1;
-    $('#ld-prev').disabled = pageNum <= 1;
-    $('#ld-next').disabled = pageNum >= totalPages;
-    $('#ld-page-label').textContent = pageNum + ' / ' + totalPages;
-
+  function appliquerFiltre() {
+    if (!cache || !page) return;
+    totalGlobal = cache.length;
+    Array.prototype.forEach.call(page.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang));
+    });
+    $('#ld-login').textContent = acces() ? t('compte') : t('login');
+    $('#ld-q').placeholder = t('q');
+    $('#ld-top').textContent = t('top');
+    banniere();
+    var une = $('.ld-une');
+    vider(une);
+    cache.slice().sort(function (a, b) { return !!b.une - !!a.une; }).slice(0, 6).forEach(function (c) {
+      une.appendChild(carte(c, 'ld-tuile', (c.programme && c.programme.titre) || groupeDe(c)));
+    });
+    options();
+    rangees();
     $('.ld-admin').hidden = !admin();
-    fiche();
   }
 
-  function appliquerFiltre(garderFocus) {
-    if (!cache) return;
-    var qNorm = normaliser(($('#ld-q').value || '').trim());
-    var filtrees = [];
-    for (var i = 0; i < cache.length; i++) {
-      var c = cache[i];
-      if (filtre && groupeDe(c) !== filtre) continue;
-      if (qNorm) {
-        var haystack = normaliser((c.nom || '') + ' ' + (c.slug || '') + ' ' + (c.langue || '') + ' ' + (c.categorie || ''));
-        if (haystack.indexOf(qNorm) === -1) continue;
-      }
-      filtrees.push(c);
-    }
-    totalFiltre = filtrees.length;
-    totalPages = Math.max(1, Math.ceil(totalFiltre / PAGE_SIZE));
-    if (pageNum > totalPages) pageNum = totalPages;
-    if (pageNum < 1) pageNum = 1;
-    var debut = (pageNum - 1) * PAGE_SIZE;
-    listePage = filtrees.slice(debut, debut + PAGE_SIZE);
-    afficherVue(cache, true);
-    if (!garderFocus && page && !page.hidden) {
-      var actif = D.activeElement;
-      if (!actif || actif === D.body || actif === page || actif === $('#ld-x')) {
-        var cible = $('#ld-play') || $('.ld-chaine') || $('#ld-x');
-        if (cible) cible.focus();
-      }
-    }
-  }
-
-  function chargerServeur(p, garderFocus) {
-    var cible = Math.max(1, p || 1);
-    var q = ($('#ld-q').value || '').trim();
-    var seq = ++reqSeq;
-    var info = $('#ld-info');
-    if (info) info.textContent = 'Chargement des chaînes…';
-
-    fetchDirect(cible, PAGE_SIZE, q, filtreMeta)
-      .then(function (d) {
-        if (seq !== reqSeq) return;
-        listePage = Array.isArray(d.channels) ? d.channels : [];
-        totalFiltre = Number(d.total) || 0;
-        if (!q && !filtreMeta) totalGlobal = totalFiltre;
-        pageNum = Number(d.page) || 1;
-        totalPages = Math.max(1, Number(d.totalPages) || 1);
-        afficherVue(listePage, false);
-        if (!garderFocus && page && !page.hidden) {
-          var actif = D.activeElement;
-          if (!actif || actif === D.body || actif === page || actif === $('#ld-x')) {
-            var focusEl = $('#ld-play') || $('.ld-chaine') || $('#ld-x');
-            if (focusEl) focusEl.focus();
-          }
-        }
-      })
-      .catch(function (e) {
-        if (seq !== reqSeq) return;
-        if (info) info.textContent = 'Erreur de chargement : ' + e.message;
-      });
-  }
-
-  function chargerReste(nbPages, gen, premiers) {
-    var tous = premiers.slice();
-    var p = 2;
-    function lotSuivant() {
-      if (gen !== cacheGen) return;
-      if (p > nbPages) {
-        var vus = {}, uniques = [];
-        for (var i = 0; i < tous.length; i++) {
-          var ch = tous[i];
-          if (ch && ch.slug && !vus[ch.slug]) {
-            vus[ch.slug] = true;
-            uniques.push(ch);
-          }
-        }
-        cache = uniques;
-        totalGlobal = uniques.length;
-        indexerCache();
-        cacheCharging = false;
-        if (page && !page.hidden) appliquerFiltre(true);
-        return;
-      }
-      var reqs = [];
-      for (var k = 0; k < 2 && p <= nbPages; k++, p++) {
-        reqs.push(fetchDirect(p, FETCH_LIMIT, '', null));
-      }
-      Promise.all(reqs)
-        .then(function (reponses) {
-          if (gen !== cacheGen) return;
-          for (var r = 0; r < reponses.length; r++) {
-            var list = (reponses[r] && Array.isArray(reponses[r].channels)) ? reponses[r].channels : [];
-            for (var j = 0; j < list.length; j++) tous.push(list[j]);
-          }
-          if (page && !page.hidden && !($('#ld-q').value || '').trim() && !filtre) {
-            var info = $('#ld-info');
-            if (info) info.textContent = 'Chargement des chaînes… (' + Math.min(tous.length, totalGlobal) + ' / ' + totalGlobal + ')';
-          }
-          lotSuivant();
-        })
-        .catch(function () {
-          if (gen !== cacheGen) return;
-          cacheCharging = false;
-          cache = null;
-          modeServeur = true;
-          if (page && !page.hidden) chargerServeur(pageNum, true);
-        });
-    }
-    lotSuivant();
-  }
-
-  function chargerInitial() {
-    if (cache) { appliquerFiltre(false); return; }
-    if (cacheCharging) return;
-    if (modeServeur) { chargerServeur(pageNum, false); return; }
-
-    var gen = ++cacheGen;
+  /* Charge toutes les pages de l'API, et affiche au fur et à mesure */
+  function charger() {
+    var gen = ++cacheGen, tous = [], vus = {};
     cacheCharging = true;
-    var info = $('#ld-info');
-    if (info) info.textContent = 'Chargement des chaînes…';
-
-    fetchDirect(1, FETCH_LIMIT, '', null)
-      .then(function (d) {
+    $('#ld-info').textContent = t('load');
+    function lot(p) {
+      fetchDirect(p, FETCH_LIMIT, '', null).then(function (d) {
         if (gen !== cacheGen) return;
-        var list = Array.isArray(d.channels) ? d.channels : [];
-        var total = Number(d.total) || list.length;
-        var nbPages = Math.max(1, Number(d.totalPages) || 1);
-        totalGlobal = total;
-
-        if (nbPages <= 1) {
-          cache = list;
-          indexerCache();
-          cacheCharging = false;
-          appliquerFiltre(false);
-          return;
-        }
-        if (nbPages > MAX_CACHE_PAGES) {
-          cacheCharging = false;
-          modeServeur = true;
-          chargerServeur(1, false);
-          return;
-        }
-
-        /* Affiche immédiatement la page 1 pendant que le reste arrive */
-        if (!($('#ld-q').value || '').trim() && !filtre) {
-          listePage = list.slice(0, PAGE_SIZE);
-          totalFiltre = total;
-          pageNum = 1;
-          totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-          afficherVue(list, false);
-          var focusEl = $('#ld-play') || $('.ld-chaine') || $('#ld-x');
-          if (focusEl && (D.activeElement === D.body || D.activeElement === page || D.activeElement === $('#ld-x'))) {
-            focusEl.focus();
-          }
-        }
-        chargerReste(nbPages, gen, list);
-      })
-      .catch(function (e) {
+        (d.channels || []).forEach(function (c) { if (c && c.slug && !vus[c.slug]) { vus[c.slug] = 1; tous.push(c); } });
+        var fini = p >= (Number(d.totalPages) || 1);
+        cacheCharging = !fini;
+        cache = tous;
+        if (p === 1 || fini) appliquerFiltre();
+        if (!fini) lot(p + 1);
+      }).catch(function (e) {
         if (gen !== cacheGen) return;
         cacheCharging = false;
-        if (info) info.textContent = 'Erreur de chargement : ' + e.message;
+        cache = null;
+        $('#ld-info').textContent = 'Erreur de chargement : ' + e.message;
       });
+    }
+    lot(1);
   }
+  function chargerServeur() { charger(); }
 
   function ajouterChaine() {
     if (enCours) return;
@@ -667,25 +510,64 @@
       .then(function () { setBusy(false); });
   }
 
+  /* Publicité dans le cadre, puis la chaîne.
+     Si ton site définit window.lk10Pub(cadre, terminer), c'est elle qui est utilisée. */
+  function publicite(cadre, suite) {
+    var moi = lecture;
+    function terminer() {
+      if (moi !== lecture) return;
+      lecture++;
+      clearInterval(minuteriePub);
+      vider(cadre);
+      suite();
+    }
+    if (typeof window.lk10Pub === 'function') { window.lk10Pub(cadre, terminer); return; }
+    if (!PUB_URL) { terminer(); return; }
+    cadre.appendChild(el('span', { class:'ld-etiquette' }, t('pub')));
+    cadre.appendChild(el('iframe', { src:PUB_URL, title:t('pub'), allow:'autoplay' }));
+    var reste = PUB_SECONDES;
+    var b = el('button', { type:'button', id:'ld-skip' });
+    b.onclick = terminer;
+    function tic() {
+      b.disabled = reste > 0;
+      b.textContent = t('skip') + (reste > 0 ? ' (' + reste + ')' : '');
+      if (reste-- <= 0) clearInterval(minuteriePub);
+    }
+    tic();
+    minuteriePub = setInterval(tic, 1000);
+    cadre.appendChild(b);
+  }
+
   function lire(c) {
+    arreter();
     courante = c;
-    var cadre = $('#ld-cadre');
-    vider(cadre);
-    cadre.appendChild(el('iframe', {
-      src: urlLecteur(c.slug),
-      style: 'width:100%;height:100%;border:0',
-      allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture',
-      allowfullscreen: '',
-      title: 'Lecteur TV Fluxora - ' + (c.nom || c.slug)
-    }));
-    fiche();
-    page.scrollTop = 0;
+    var zone = $('.ld-lecteur'), cadre = $('#ld-cadre'), barre = $('.ld-barre');
+    zone.hidden = false;
+    vider(barre);
+    barre.appendChild(logo(c));
+    barre.appendChild(textes(c, sousTitre(c)));
+    var ext = el('a', { href:urlLecteur(c.slug), target:'_blank', rel:'noopener' }, t('tab'));
+    if (!PUB_URL && !window.lk10Pub) barre.appendChild(ext);
+    if (admin()) barre.appendChild(bouton(t('del'), '', retirerChaine));
+    var fermeture = bouton(t('close'), 'rouge', function () { arreter(); rangees(); });
+    barre.appendChild(fermeture);
+    publicite(cadre, function () {
+      cadre.appendChild(el('iframe', { src:urlLecteur(c.slug), allow:'autoplay; fullscreen; encrypted-media; picture-in-picture', allowfullscreen:'', title:c.nom || c.slug }));
+    });
+    Array.prototype.forEach.call(page.querySelectorAll('.ld-chaine'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-slug') === c.slug));
+    });
+    fermeture.focus({ preventScroll:true });
+    safeScrollIntoView(zone);
   }
 
   function arreter() {
     courante = null;
+    lecture++;
+    clearInterval(minuteriePub);
     if (!page) return;
     vider($('#ld-cadre'));
+    $('.ld-lecteur').hidden = true;
   }
 
   function ouvrir() {
@@ -695,14 +577,9 @@
     try { if (typeof closeMobileMenu === 'function') closeMobileMenu(); } catch (e) {}
     page.hidden = false;
     $('#ld-msg').textContent = '';
-    $('.ld-admin').hidden = !admin();
-    if (cache) {
-      appliquerFiltre(false);
-    } else {
-      fiche();
-      $('#ld-x').focus();
-      chargerInitial();
-    }
+    if (cache) appliquerFiltre();
+    else if (!cacheCharging) charger();
+    $('#ld-x').focus();
   }
 
   function fermer(depuisClavier) {
@@ -718,7 +595,7 @@
     if (!page || page.hidden) return;
     e.stopImmediatePropagation();
     var a = D.activeElement;
-    var saisie = !!(a && a.tagName === 'INPUT');
+    var saisie = !!(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT'));
     var k = e.keyCode || e.which;
     if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' ||
         k === 4 || k === 461 || k === 10009 || (k === 8 && !saisie)) {
@@ -756,10 +633,10 @@
     }
 
     /* Gauche/droite dans la rangée, haut/bas d'une zone à l'autre */
-    var zoneEls = page.querySelectorAll('.ld-top,.ld-une,.ld-puces,.ld-rail,.ld-pager,.ld-admin');
+    var zoneEls = page.querySelectorAll('.ld-nav,.ld-hero,.ld-une,.ld-recherche,.ld-cats,.ld-barre,.ld-tete,.ld-rail,.ld-plus,.ld-admin');
     var zones = [];
     for (var zi = 0; zi < zoneEls.length; zi++) {
-      var bruts = zoneEls[zi].querySelectorAll('input,button,a');
+      var bruts = zoneEls[zi].querySelectorAll('input,button,a,select');
       var vis = [];
       for (var bi = 0; bi < bruts.length; bi++) {
         if (!bruts[bi].disabled && bruts[bi].getClientRects().length) vis.push(bruts[bi]);
