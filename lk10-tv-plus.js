@@ -10,14 +10,16 @@
     return fetch(API_URL + path, o).then(function (r) { return r.json(); });
   }
   function send(tick) { if (cur) api('/api/track/tv', { slug: cur.slug, name: cur.nom || cur.name, logo: cur.logo, tick: tick }).catch(function () {}); }
-  window.lk10TvPlay = function (c) { cur = c; send(false); };
+  window.lk10TvPlay = function (c) { cur = c; send(false); setTimeout(underPlayer, 300); };
   setInterval(function () {
     var p = $('#lk10-direct'), lec = $('#lk10-direct .ld-lecteur');
-    if (!D.hidden && p && !p.hidden && p.offsetParent !== null && lec && !lec.hidden) send(true);
+    if (!D.hidden && p && !p.hidden && p.getClientRects().length && lec && !lec.hidden) send(true);
   }, 60000);
 
   var css = el(D.head, 'style');
-  css.textContent = '.lkt-now{display:block;font-style:normal;font-size:12px;color:#ff6b70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#lk10-direct .ld-txt{min-width:0}' +
+  css.textContent = '#lk10-direct .ld-lecteur{max-width:min(960px,94%);margin-left:auto!important;margin-right:auto!important}' +
+    '#lkt-guide{padding:14px 18px;color:#fff;border-top:1px solid #2a2a2e}#lkt-guide em{font-style:normal;font-size:12px;color:#ff6b70;font-weight:800}#lkt-guide h3{margin:6px 0 8px}#lkt-guide p{color:#bbb;font-size:13px;line-height:1.5;margin:8px 0}#lkt-guide small{color:#999}#lkt-guide progress{width:100%;height:4px}' +
+    '.lkt-now{display:block;font-style:normal;font-size:12px;color:#ff6b70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#lk10-direct .ld-txt{min-width:0}' +
     '.lkt-pen{position:absolute;top:8px;left:8px;width:28px;height:28px;line-height:28px;border-radius:50%;background:#000c;color:#ffde00;text-align:center;z-index:3}' +
     '#lkt-views{margin:16px 0;padding:14px;border:1px solid #333;border-radius:12px;color:#eee;max-height:340px;overflow:auto}#lkt-views div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #2a2a2e;font-size:13px}#lkt-views b{width:30%}#lkt-views span{flex:1}' +
     '#lkt-hex{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'52\' height=\'90\'%3E%3Cpath fill=\'none\' stroke=\'%23ffde00\' d=\'M26 0 52 15V45L26 60 0 45V15ZM26 60V90\'/%3E%3C/svg%3E");-webkit-mask:radial-gradient(230px at var(--x,-500px) var(--y,-500px),#000,transparent);mask:radial-gradient(230px at var(--x,-500px) var(--y,-500px),#000,transparent)}' +
@@ -172,6 +174,46 @@
     });
   }, 300000);
 
+  /* sous le lecteur : programme en cours + bouton Partager */
+  function share(c) {
+    var url = location.origin + location.pathname + '?chaine=' + encodeURIComponent(c.slug);
+    if (navigator.share) return navigator.share({ title: c.nom, url: url }).catch(function () {});
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
+      .then(function () { if (window.showToast) showToast('Lien copié', 'fa-link', '#ffde00'); else alert('Lien copié'); })
+      .catch(function () { prompt('Copie ce lien', url); });
+  }
+  function underPlayer() {
+    var c = cur, lec = $('#lk10-direct .ld-lecteur'), bar = $('#lk10-direct .ld-barre');
+    if (!c || !lec || lec.hidden || !bar) return;
+    if (!bar.querySelector('.lkt-share')) { var b = el(bar, 'button', 'lkt-share', '🔗 Partager'); b.type = 'button'; b.onclick = function () { share(cur); }; }
+    var box = $('#lkt-guide') || el(lec, 'div'); box.id = 'lkt-guide';
+    if (box.dataset.slug !== c.slug) { box.dataset.slug = c.slug; box.innerHTML = ''; }
+    api('/api/epg?n=' + encodeURIComponent(c.nom)).then(function (d) {
+      if (cur !== c) return;
+      var g = d.epg && d.epg[c.nom]; box.innerHTML = '';
+      if (!g) return el(box, 'small', '', 'Pas de programme disponible pour cette chaîne.');
+      el(box, 'em', '', 'En ce moment · ' + hm(g.now.start) + ' – ' + hm(g.now.stop));
+      el(box, 'h3', '', g.now.title);
+      var bar2 = el(box, 'progress'); bar2.max = g.now.stop - g.now.start; bar2.value = Date.now() - g.now.start;
+      if (g.now.desc) el(box, 'p', '', g.now.desc);
+      if (g.next) el(box, 'small', '', 'À suivre · ' + hm(g.next.start) + ' ' + g.next.title);
+    }).catch(function () {});
+  }
+  setInterval(function () { if (!D.hidden) underPlayer(); }, 60000);
+  /* lien partagé : ?chaine=… ouvre la TV sur cette chaîne une fois connecté */
+  var wanted = new URLSearchParams(location.search).get('chaine');
+  if (wanted) {
+    var tries = 0, seek = setInterval(function () {
+      var ok = false; try { ok = !!hasAccess; } catch (e) {}
+      if (ok && window.lk10Direct) {
+        var p = $('#lk10-direct'); if (!p || p.hidden) window.lk10Direct.open();
+        var c = window.lk10Chaines && window.lk10Chaines().filter(function (x) { return x.slug === wanted; })[0];
+        if (c) { clearInterval(seek); window.lk10Lire(c); }
+      }
+      if (++tries > 120) clearInterval(seek);
+    }, 1000);
+  }
+
   var asked = false;
   new MutationObserver(function () {
     var p = $('#lk10-direct');
@@ -183,6 +225,8 @@
       asked = true;
       api('/api/tv-popular').then(function (d) { popular = d.channels || []; carousel(); }).catch(function () { popular = []; carousel(); });
     }
+    var lec = $('#lk10-direct .ld-lecteur'), hex = $('#lkt-hex');
+    if (hex) { var off = lec && !lec.hidden ? 'none' : ''; if (hex.style.display !== off) hex.style.display = off; }
     if (popular) carousel();
     if (p && !p.hidden) logos();
 
@@ -194,7 +238,7 @@
         if (!d.views || !d.views.length) return el(v, 'p', '', 'Rien pour l’instant.');
         d.views.forEach(function (x) {
           var r = el(v, 'div'); el(r, 'b', '', x.username); el(r, 'span', '', x.name);
-          el(r, 'small', '', x.minutes + ' min · ' + new Date(x.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }));
+          el(r, 'small', '', (x.minutes ? x.minutes + ' min' : 'moins d’1 min') + ' · ' + new Date(x.last).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }));
         });
       }).catch(function () { el(v, 'p', '', 'Indisponible (serveur à mettre à jour).'); });
     }
