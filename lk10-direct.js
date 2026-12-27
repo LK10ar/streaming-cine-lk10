@@ -76,7 +76,28 @@
   }
   var NOMS = { generaliste:'Généraliste', series:'Séries', seriesfilms:'Séries-Films', cinema:'Cinéma', societal:'Sociétal', regional:'Régional', economie:'Économie' };
   var vusCat = {};
+  /* ordinateur : catégories rangées d'après le nom de la chaîne, grandes chaînes d'abord */
+  var PC = window.matchMedia('(min-width:769px)').matches;
+  var ORDRE = ['Généralistes','Info','Sport','Cinéma & séries','Jeunesse','Découverte','Musique','Autres'];
+  var REGLES = [
+    ['Sport', /sport|foot|rmc ?sport|bein|eurosport|equipe|golf|rugby|tennis|motor|auto moto|fight|combat/],
+    ['Info', /news|info|bfm|lci|monde 24|france ?24|cnn|bbc world|i24|parlementaire|meteo/],
+    ['Jeunesse', /gulli|disney|nick|cartoon|boomerang|boing|tiji|piwi|kids|junior|mangas|baby|teletoon|canal j/],
+    ['Musique', /mtv|m6 music|trace|mezzo|music|nrj hits|mcm|melody|clubbing|stingray/],
+    ['Cinéma & séries', /cine|ocs|paramount|serie|action|polar|warner|sy ?fy|tcm|tmc film|movie|film|13eme|comedie/],
+    ['Découverte', /discovery|national geo|nat geo|histoire|science|planete|ushuaia|voyage|animaux|nature|chasse|peche|cuisine|arte/],
+    ['Généralistes', /tf1|france [2-5o]\b|^m6\b|canal ?\+|w9|tmc|tfx|nrj ?12|c ?8|cstar|6ter|rtl|tv5|cherie/]
+  ];
+  var PRIO = ['tf1','france 2','france 3','canal+','france 5','m6','arte','c8','w9','tmc','bfm tv','c news','cnews','lci','france info','bein sports 1','bein sports 2','bein sports 3','canal+ sport','canal+ foot','rmc sport 1','eurosport 1'];
+  function nomSimple(c) { return normaliser((c && (c.nom || c.slug)) || '').replace(/\b(fhd|uhd|hd|sd|4k|hevc)\b/g, '').replace(/\s+/g, ' ').trim(); }
+  function rang(c) { var i = PRIO.indexOf(nomSimple(c)); return i < 0 ? 999 : i; }
   function groupeDe(c) {
+    if (PC) {
+      var n = nomSimple(c) , cat = normaliser((c && c.categorie) || '');
+      for (var i = 0; i < REGLES.length; i++) if (REGLES[i][1].test(n)) return REGLES[i][0];
+      for (var j = 0; j < REGLES.length; j++) if (cat !== 'iptv' && REGLES[j][1].test(cat)) return REGLES[j][0];
+      return /generaliste/.test(cat) ? 'Généralistes' : 'Autres';
+    }
     var brut = groupeBrut(c), cle = normaliser(brut).replace(/[^a-z0-9]/g, '');
     if (!cle || cle.indexOf('sanscategorie') !== -1) return 'Autres';
     return NOMS[cle] || vusCat[cle] || (vusCat[cle] = brut);
@@ -120,8 +141,11 @@
       out.splice(idxAutres, 1);
       out.push('Autres');
     }
+    if (PC) out.sort(function (a, b) { return ORDRE.indexOf(a) - ORDRE.indexOf(b); });
     return out;
   }
+  window.lk10Chaines = function () { return cache || []; };
+  window.lk10Lire = function (c) { lire(c); };
   function safeScrollIntoView(node) {
     if (!node || typeof node.scrollIntoView !== 'function') return;
     try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
@@ -419,6 +443,7 @@
     groupesUniques(liste).forEach(function (g) {
       var items = liste.filter(function (c) { return groupeDe(c) === g; });
       var tete = el('div', { class:'ld-tete' });
+      if (PC) items.sort(function (a, b) { return rang(a) - rang(b); });
       var rail = el('div', { class:filtre ? 'ld-rail ld-rail-grid' : 'ld-rail' });
       tete.appendChild(el('h3', { class:'row-title' }, g));
       tete.appendChild(el('span', {}, items.length + ' ' + t('ch')));
