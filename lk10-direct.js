@@ -77,7 +77,7 @@
   var NOMS = { generaliste:'Généraliste', series:'Séries', seriesfilms:'Séries-Films', cinema:'Cinéma', societal:'Sociétal', regional:'Régional', economie:'Économie' };
   var vusCat = {};
   /* ordinateur : catégories rangées d'après le nom de la chaîne, grandes chaînes d'abord */
-  var PC = window.matchMedia('(min-width:769px)').matches;
+  var PC = true;
   var ORDRE = ['Généralistes','Info','Sport','Cinéma & séries','Jeunesse','Découverte','Musique','Autres'];
   var REGLES = [
     ['Sport', /sport|foot|rmc ?sport|bein|eurosport|equipe|golf|rugby|tennis|motor|auto moto|fight|combat/],
@@ -453,11 +453,11 @@
         b.setAttribute('aria-label', g + (sens < 0 ? ' : précédent' : ' : suivant'));
         tete.appendChild(b);
       });
-      items.slice(0, filtre ? limiteGrille : (window.matchMedia('(max-width:768px)').matches ? 3 : PAGE_SIZE)).forEach(function (c) {
+      items.slice(0, filtre ? limiteGrille : PAGE_SIZE).forEach(function (c) {
         rail.appendChild(carte(c, 'ld-chaine', [g, paysDe(c)].filter(Boolean).join(' · ')));
       });
       /* mobile : 3 chaînes par catégorie, les autres dans un menu déroulant */
-      if (!filtre && window.matchMedia('(max-width:768px)').matches && items.length > 3) {
+      if (false) {
         var menu = el('select', { class:'ld-reste' });
         menu.appendChild(el('option', { value:'' }, 'Voir les ' + (items.length - 3) + ' autres chaînes'));
         items.slice(3).forEach(function (c, n) { menu.appendChild(el('option', { value:String(n + 3) }, c.nom || c.name || c.titre)); });
