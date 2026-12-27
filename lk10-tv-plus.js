@@ -17,7 +17,8 @@
   }, 60000);
 
   var css = el(D.head, 'style');
-  css.textContent = '.lkt-pen{position:absolute;top:8px;left:8px;width:28px;height:28px;line-height:28px;border-radius:50%;background:#000c;color:#ffde00;text-align:center;z-index:3}' +
+  css.textContent = '.lkt-now{display:block;font-style:normal;font-size:12px;color:#ff6b70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#lk10-direct .ld-txt{min-width:0}' +
+    '.lkt-pen{position:absolute;top:8px;left:8px;width:28px;height:28px;line-height:28px;border-radius:50%;background:#000c;color:#ffde00;text-align:center;z-index:3}' +
     '#lkt-views{margin:16px 0;padding:14px;border:1px solid #333;border-radius:12px;color:#eee;max-height:340px;overflow:auto}#lkt-views div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #2a2a2e;font-size:13px}#lkt-views b{width:30%}#lkt-views span{flex:1}' +
     '#lkt-hex{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'52\' height=\'90\'%3E%3Cpath fill=\'none\' stroke=\'%23ffde00\' d=\'M26 0 52 15V45L26 60 0 45V15ZM26 60V90\'/%3E%3C/svg%3E");-webkit-mask:radial-gradient(230px at var(--x,-500px) var(--y,-500px),#000,transparent);mask:radial-gradient(230px at var(--x,-500px) var(--y,-500px),#000,transparent)}' +
     '#lkt-pop{padding:86px 3% 0;color:#fff}' +
@@ -145,6 +146,31 @@
       };
     });
   }
+
+  /* programme en cours sur les cartes visibles à l'écran, par paquets de 20 */
+  var busy = false;
+  setInterval(function () {
+    var p = $('#lk10-direct'); if (!p || p.hidden || D.hidden || busy) return;
+    var cards = [].filter.call(p.querySelectorAll('.ld-grille [data-slug]:not([data-epg])'), function (c) {
+      var r = c.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    }).slice(0, 20);
+    if (!cards.length) return;
+    var names = cards.map(function (c) { var n = c.querySelector('.ld-txt > *'); return n ? n.textContent.trim() : ''; });
+    busy = true;
+    api('/api/epg?s=1&n=' + encodeURIComponent(names.join('|'))).then(function (d) {
+      cards.forEach(function (c, i) {
+        c.dataset.epg = '1';
+        var g = d.epg && d.epg[names[i]], box = c.querySelector('.ld-txt');
+        if (g && box) el(box, 'i', 'lkt-now', '▶ ' + g.now.title);
+      });
+    }).catch(function () {}).then(function () { busy = false; });
+  }, 1200);
+  /* toutes les 5 minutes, les titres sont rafraîchis */
+  setInterval(function () {
+    [].forEach.call(D.querySelectorAll('#lk10-direct [data-epg]'), function (c) {
+      var i = c.querySelector('.lkt-now'); if (i) i.remove(); c.removeAttribute('data-epg');
+    });
+  }, 300000);
 
   var asked = false;
   new MutationObserver(function () {
