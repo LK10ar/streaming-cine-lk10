@@ -6,7 +6,7 @@
   var H = '#hero-carousel#hero-carousel ';
   var css = document.createElement('style');
   css.textContent =
-    '#hero-carousel#hero-carousel{margin:0 0 24px!important;width:100%!important;height:calc(100vh - 70px)!important;height:calc(100svh - 70px)!important;min-height:520px!important;max-height:none!important;border-radius:0!important}' +
+    '#hero-carousel#hero-carousel{margin:16px auto 24px!important;width:94%!important;height:calc(100vh - 190px)!important;height:calc(100svh - 190px)!important;min-height:440px!important;max-height:680px!important;border-radius:22px!important;overflow:hidden!important;isolation:isolate}' +
     H + '.hero-slide::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to top,#151515 0,transparent 35%),linear-gradient(to right,rgba(0,0,0,.85),rgba(0,0,0,.35) 45%,transparent 70%)}' +
     H + '.hero-content{left:4%!important;bottom:12%!important;max-width:min(560px,92%)!important}' +
     H + '.lkh-une{color:var(--primary);font-size:13px;font-weight:700;margin-bottom:14px}' +
