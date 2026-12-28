@@ -33,6 +33,11 @@
     return cache[m.id];
   }
 
+  function texte(min) {
+    var h = Math.floor(min / 60), r = min % 60;
+    return h ? h + 'h' + (r < 10 ? '0' : '') + r : r + ' min';
+  }
+
   function maj() {
     var n = ++demande;
     zone.textContent = '';
@@ -40,11 +45,38 @@
     if (!m || m.type !== 'film') return;
     duree(m).then(function (min) {
       if (n !== demande || !min) return; /* une autre fiche a été ouverte entre-temps */
-      var h = Math.floor(min / 60), r = min % 60;
-      zone.textContent = ' · ' + (h ? h + 'h' + (r < 10 ? '0' : '') + r : r + ' min');
+      zone.textContent = ' · ' + texte(min);
     });
   }
   var obs = new MutationObserver(maj);
   obs.observe(titre, { childList: true });
   obs.observe(annee, { childList: true });
+
+  /* petite fiche au survol d'une affiche */
+  function majPopup(popup) {
+    var t = popup.querySelector('.netflix-preview-title');
+    var media = popup.querySelector('.netflix-preview-media');
+    var genres = popup.querySelector('.netflix-preview-genres');
+    if (!t || !media || !genres) return;
+    var memes = moviesDB.filter(function (x) { return x.title.trim() === t.textContent.trim(); });
+    /* deux films du même nom : l'affiche les départage */
+    var m = memes.filter(function (x) { return x.poster && media.style.backgroundImage.indexOf(x.poster) >= 0; })[0] || memes[0];
+    if (!m || m.type !== 'film') return;
+    duree(m).then(function (min) {
+      if (!min || !genres.isConnected) return;
+      var span = document.createElement('span');
+      span.textContent = texte(min);
+      genres.insertBefore(span, genres.firstChild);
+    });
+  }
+  var attente = new MutationObserver(chercher);
+  function chercher() {
+    var popup = document.querySelector('.netflix-preview-popup');
+    if (!popup) return;
+    attente.disconnect();
+    new MutationObserver(function () { majPopup(popup); }).observe(popup, { childList: true });
+    majPopup(popup);
+  }
+  attente.observe(document.body, { childList: true });
+  chercher();
 })();
