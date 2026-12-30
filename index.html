@@ -5220,6 +5220,10 @@ async function saveMovie() {
             const params = new URLSearchParams(location.search);
             const watchId = params.get('watch');
             if (!watchId || !moviesDB || moviesDB.length === 0) return;
+            // on retire ?watch= de l'adresse : la fiche ne se rouvre plus au rechargement
+            params.delete('watch');
+            const reste = params.toString();
+            history.replaceState(history.state, '', location.pathname + (reste ? '?' + reste : '') + location.hash);
             const target = moviesDB.find(m => m.id === watchId);
             if (target) {
                 if (target.type === 'saga') { openSaga(target.id); } else { openP(target.id); }
@@ -6834,8 +6838,8 @@ function buildNetflixHome() {
     <link rel="stylesheet" href="lk10-mobile.css?v=11">
     <script src="lk10-mobile.js?v=10"></script>
     <script src="lk10-tv-plus.js?v=7"></script>
-    <script src="lk10-hero.js?v=1"></script>
-    <script src="lk10-duree.js?v=1"></script>
+    <script src="lk10-hero.js?v=2"></script>
+    <script src="lk10-duree.js?v=2"></script>
 
 <script id="lk10-fluxora">
 const FLUXORA_PK = 'BD8n3hjnN0j5ELpWghsS1wuOqEkBW0';
