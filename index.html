@@ -6619,7 +6619,7 @@ function buildNetflixHome() {
             if (trailer) document.getElementById('add-trailer').value = trailer.key;
         }
         
-        let detectedTags = data.genres ? data.genres.map(g => g.name) : [];
+        let detectedTags = data.genres ? data.genres.map(g => (g.name === 'Musique' || g.name === 'Music') ? 'Musical' : g.name) : [];
         let studios = [];
         if (data.production_companies) data.production_companies.forEach(c => studios.push(c.name.toLowerCase()));
         if (data.networks) data.networks.forEach(n => studios.push(n.name.toLowerCase()));
