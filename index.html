@@ -1517,6 +1517,21 @@ function finishCover() {
 <script>/* retour depuis vip.html / changement de profil : on saute l'écran de chargement */
 (function(){try{var q=new URLSearchParams(location.search),skip=q.get('from')==='vip'||sessionStorage.getItem('lk10_skipcover')==='1'||/vip\.html/.test(document.referrer);sessionStorage.removeItem('lk10_skipcover');if(!skip)return;var c=document.getElementById('cover-page');if(!c)return;var v=document.getElementById('cover-video');if(v){try{v.pause();v.removeAttribute('src');v.load();}catch(e){}v.remove();}c.style.transition='none';c.classList.add('is-loading');setTimeout(function(){try{finishCover();}catch(e){c.style.display='none';}},0);if(q.get('from'))history.replaceState(null,'',location.pathname);}catch(e){}})();
 </script>
+<script>
+/* pas de réouverture de la dernière fiche : à placer AVANT lk10-resume.js et lk10-mobile.js */
+(function () {
+  try { localStorage.removeItem('lk10_resume'); localStorage.removeItem('lkm_watch'); } catch (e) {}
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    var url = new URL(location.href);
+    /* au rechargement seulement : un lien partagé ouvre toujours sa fiche */
+    if (nav && nav.type === 'reload' && url.searchParams.has('watch')) {
+      url.searchParams.delete('watch');
+      history.replaceState(history.state, '', url);
+    }
+  } catch (e) {}
+})();
+</script>
 <script src="lk10-speed.js"></script>
 <script src="lk10-resume.js"></script>
 <script src="lk10-profiles.js"></script>
