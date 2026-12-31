@@ -31,28 +31,42 @@
   }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''); }
 
+  /* « La Cage - Saison 2 » doit être cherché comme « La Cage » */
+  function titreSeul(t) { return String(t || '').replace(/\s*[-–:]?\s*\(?\bSaison\s*\d+\)?.*$/i, '').replace(/\(\d{4}\)/, '').trim(); }
+
+  function logoDe(type, id) {
+    /* sans filtre de langue : français, sinon anglais, sinon sans langue, sinon n'importe laquelle */
+    return tmdb(type + '/' + id + '/images').then(function (d) {
+      var l = (d.logos || []).filter(function (x) { return !/\.svg$/.test(x.file_path); });
+      var best = ['fr', 'en', null].map(function (lang) {
+        return l.filter(function (x) { return x.iso_639_1 === lang; })[0];
+      }).filter(Boolean)[0] || l[0];
+      return best ? 'https://image.tmdb.org/t/p/w500' + best.file_path : null;
+    });
+  }
+
+  function parTitre(m, type) {
+    var titre = titreSeul(m.title);
+    return tmdb('search/' + type + '?language=fr-FR&query=' + encodeURIComponent(titre)).then(function (d) {
+      var bons = (d.results || []).filter(function (x) {
+        if (![x.title, x.name, x.original_title, x.original_name].some(function (t) { return t && norm(t) === norm(titre); })) return false;
+        var an = parseInt(x.release_date || x.first_air_date, 10), a = parseInt(m.year, 10);
+        if (!an || !a) return true;
+        /* une saison récente peut appartenir à une série plus ancienne */
+        return type === 'tv' ? an <= a + 1 : Math.abs(an - a) <= 1;
+      }).slice(0, 3);
+      return bons.reduce(function (p, x) {
+        return p.then(function (url) { return url || logoDe(type, x.id); });
+      }, Promise.resolve(null));
+    });
+  }
+
   function trouverLogo(m) {
     if (cache[m.id]) return cache[m.id];
     var type = m.type === 'serie' ? 'tv' : 'movie';
-    var id = m.tmdb_id ? Promise.resolve(m.tmdb_id) :
-      tmdb('search/' + type + '?language=fr-FR&query=' + encodeURIComponent(m.title)).then(function (d) {
-        /* titre identique et année proche, pour ne pas afficher le logo d'un autre film */
-        var r = (d.results || []).filter(function (x) {
-          var an = parseInt(x.release_date || x.first_air_date, 10);
-          return norm(x.title || x.name) === norm(m.title) && (!an || !parseInt(m.year, 10) || Math.abs(an - parseInt(m.year, 10)) <= 1);
-        })[0];
-        return r && r.id;
-      });
-    cache[m.id] = id.then(function (i) {
-      if (!i) return null;
-      return tmdb(type + '/' + i + '/images?include_image_language=fr,en,null').then(function (d) {
-        var l = d.logos || [];
-        var best = ['fr', 'en', null].map(function (lang) {
-          return l.filter(function (x) { return x.iso_639_1 === lang && !/\.svg$/.test(x.file_path); })[0];
-        }).filter(Boolean)[0];
-        return best ? 'https://image.tmdb.org/t/p/w500' + best.file_path : null;
-      });
-    }).catch(function () { delete cache[m.id]; return null; });
+    var direct = m.tmdb_id ? logoDe(type, m.tmdb_id).catch(function () { return null; }) : Promise.resolve(null);
+    cache[m.id] = direct.then(function (url) { return url || parTitre(m, type); })
+      .catch(function () { delete cache[m.id]; return null; });
     return cache[m.id];
   }
 
